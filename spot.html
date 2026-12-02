@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/barlow.css">
 <style>
 :root{
   --malam:#061631; --malam-2:#0b2550; --biru:#0a5bd8; --langit:#5aa2ff; --kertas:#fbfaf6;
@@ -106,6 +107,34 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
 .galeri b{position:absolute;left:6px;bottom:6px;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:rgba(6,22,49,.8);color:#fff}
 .catatan{font-size:13.5px;margin-top:16px}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}.rana span{transition:none}}
+/* Layar "Berapa MK kamu hari ini?" (tema Rute MK) */
+body.rute{background:#14171b}
+body.rute header{display:none}
+.mk{--aksen:#FF7A2F;gap:18px;font-family:"Barlow",system-ui,sans-serif}
+.mk .sc{font-family:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;font-weight:800}
+.mk-tag{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--aksen)}
+.mk h1{font-family:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;font-size:28px;letter-spacing:0;margin-top:4px}
+.mk-tgl{margin:4px 0 0;font-size:14px;color:#aeb5bd}
+.mk-hitung{display:flex;align-items:center;justify-content:space-between;background:#1b1f24;border:1px solid #2a2f36;border-radius:16px;padding:12px}
+.mk-hitung button{width:56px;height:56px;border-radius:12px;border:0;background:#2a2f36;color:#fff;font-size:28px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.mk-hitung button:disabled{opacity:.35}
+.mk-angka{display:flex;flex-direction:column;align-items:center}
+.mk-angka b{font-family:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;font-weight:800;font-size:56px;line-height:1}
+.mk-angka small{font-size:13px;color:#aeb5bd}
+.mk-chip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.mk-chip button{height:46px;border-radius:10px;border:1px solid #2a2f36;background:#1b1f24;color:#fff;font:700 18px "Barlow Semi Condensed","Barlow",system-ui,sans-serif;cursor:pointer}
+.mk-chip button[aria-pressed="true"]{background:var(--aksen);border-color:var(--aksen);color:#14171b}
+.mk-pratinjau{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#1b1f24;border-radius:16px;padding:16px}
+.mk-meter{display:flex;gap:6px;width:100%}
+.mk-meter span{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.2)}
+.mk-meter span.on{background:var(--aksen)}
+.mk-lv{font-size:12px;font-weight:700;letter-spacing:.1em;color:#aeb5bd}
+.mk-nama{font-size:26px}
+#mkRute{width:220px;height:220px}
+.mk-ambil{height:56px;border:0;border-radius:14px;font:700 17px "Barlow",system-ui,sans-serif;color:#14171b;background:var(--aksen);cursor:pointer}
+.mk-lewati{background:none;border:0;color:#aeb5bd;font:600 15px "Barlow",system-ui,sans-serif;min-height:44px;cursor:pointer}
+.chip[hidden],.btn[hidden]{display:none}
+.mk button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -115,6 +144,28 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
     <div><b>Spot Foto</b><small id="tempat">Lorong Gedung</small></div>
     <div class="sisa" id="sisa" role="timer"></div>
   </header>
+
+  <section data-layar="mk" class="mk" aria-labelledby="mkJudul">
+    <div>
+      <span class="mk-tag">SPOT FOTO TI</span>
+      <h1 id="mkJudul">Berapa MK kamu hari ini?</h1>
+      <p class="mk-tgl" id="mkTanggal"></p>
+    </div>
+    <div class="mk-hitung">
+      <button type="button" id="mkKurang" aria-label="Kurangi">−</button>
+      <span class="mk-angka" aria-live="polite"><b id="mkAngka">1</b><small>mata kuliah</small></span>
+      <button type="button" id="mkTambah" aria-label="Tambah">+</button>
+    </div>
+    <div class="mk-chip" id="mkChip" role="group" aria-label="Jumlah mata kuliah"></div>
+    <div class="mk-pratinjau">
+      <div class="mk-meter" id="mkMeter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <span class="mk-lv" id="mkLevel">LEVEL 1 DARI 4</span>
+      <span class="mk-nama sc" id="mkNama">Kuliah Santai</span>
+      <canvas id="mkRute" width="220" height="220" role="img" aria-label="Pratinjau rute"></canvas>
+    </div>
+    <button type="button" class="mk-ambil" id="mkAmbil">Ambil foto</button>
+    <button type="button" class="mk-lewati" id="mkLewati">Lewati, pakai bingkai biasa</button>
+  </section>
 
   <section data-layar="hubung"><div class="tengah"><div class="spin"></div><h1>Menghubungkan ke layar…</h1><p>Pastikan kamu berada di depan layar TV.</p></div></section>
 
@@ -146,6 +197,7 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
     <div class="grup" id="grupFormat"><h2>Ukuran</h2><div class="baris" id="pilFormat"></div></div>
     <div class="grup"><h2>Filter</h2><div class="baris" id="pilFilter"></div></div>
     <div class="grup" id="grupBingkai"><h2>Bingkai</h2><div class="baris" id="pilFrame"></div></div>
+    <div class="grup" id="grupMK" hidden><h2>MK hari ini</h2><div class="baris" id="pilMK"></div></div>
     <div class="grup" id="grupTeks" hidden>
       <h2><label for="inTeks" id="labelTeks">Tulisan di polaroid</label></h2>
       <div class="teks-wrap">
@@ -169,6 +221,7 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
     </div>
     <div class="tumpuk">
       <a class="btn" id="hasilUnduh" download>Simpan foto</a>
+      <a class="btn dua" id="hasilStiker" hidden>Unduh stiker saja</a>
       <a class="btn dua" id="hasilDrive" target="_blank" rel="noopener" hidden>Buka di Google Drive</a>
       <button class="btn dua" data-aksi="lagi" id="btnLagi">Foto lagi</button>
       <button class="btn teks" data-aksi="selesai">Selesai</button>
@@ -190,6 +243,7 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
 
 <script src="spotfoto-config.js"></script>
 <script src="spotfoto-transport.js"></script>
+<script src="spotfoto-rute.js"></script>
 <script src="spot.js"></script>
 </body>
 </html>

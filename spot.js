@@ -15,21 +15,28 @@
   $("tempat").textContent = "Lorong Gedung " + LOKASI;
 
   let uid = null, layarData = null, layarAt = 0, antreanData = {}, mulaiAt = Date.now();
-  let ingin = true, diAntrean = false, haloAt = 0, nCmd = 0;
+  const RUTE = !!window.SpotRute;   // tema Rute MK tersedia
+  let ingin = !RUTE, diAntrean = false, haloAt = 0, nCmd = 0;
+  let pilihanMK = 1, mulaiRute = false;
+  let tema = RUTE ? { aksen: SpotRute.bacaAksen(C.WARNA_AKSEN), ambang: SpotRute.bacaAmbang(C.AMBANG_LEVEL).join(",") } : null;
   let sesiSaya = null, lepasSesi = [], info = null, hasilSesi = {}, galeri = [];
   const sesiUsai = new Set();   // sesi yang sudah berakhir, jangan dipasang lagi
-  let layar = "hubung", batas = 0, terakhirKode = "";
-  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4" };
+  let layar = RUTE ? "mk" : "hubung", batas = 0, terakhirKode = "";
+  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4", mk: null };
+  // Firebase Rules hanya menerima teks pendek: jumlah MK dikirim sebagai teks "1".."6".
+  const opsiKirim = () => Object.assign({}, opsi, { mk: opsi.mk ? String(opsi.mk) : null });
   let fitur = { teks: true, boomerang: !!C.BOOMERANG };
 
   function ke(l) {
     if (l === layar) return;
     layar = l;
+    document.body.classList.toggle("rute", l === "mk");
     document.querySelectorAll("section[data-layar]").forEach(s => s.classList.toggle("aktif", s.dataset.layar === l));
     window.scrollTo(0, 0);
     if (l === "kode") setTimeout(() => $("inKode").focus(), 60);
   }
-  document.querySelector('section[data-layar="hubung"]').classList.add("aktif");
+  document.querySelector(`section[data-layar="${layar}"]`).classList.add("aktif");
+  document.body.classList.toggle("rute", layar === "mk");
 
   function infoLayar(judul, teks, tombol) {
     $("infoJudul").textContent = judul; $("infoTeks").textContent = teks || "";
@@ -78,7 +85,7 @@
     const lainMenunggu = Object.keys(antreanData).some(u => u !== uid);
     const giliranKu = l.state === "idle" && (l.undang ? l.undang === uid : !lainMenunggu);
     if (giliranKu) {
-      if (Date.now() - haloAt > 3000) { haloAt = Date.now(); kirim("halo"); }
+      if (Date.now() - haloAt > 3000) { haloAt = Date.now(); kirim("halo", mulaiRute ? { frame: "rute", mk: String(pilihanMK) } : {}); }
       if (layar !== "antre") ke("hubung");
       return;
     }
@@ -181,6 +188,15 @@
       } else a.textContent = vid ? "Simpan video" : "Simpan ke Galeri";
       a.dataset.cara = lewatBagikan ? "bagikan" : "unduh";
     }
+    const sb = $("hasilStiker");
+    sb.hidden = !h.stiker; sb.onclick = null;
+    if (h.stiker) {
+      const fs = fileDari(h.stiker, h.stikerNama || "stiker.png", "image/png");
+      if (!blobCache[fs.name]) blobCache[fs.name] = URL.createObjectURL(fs);
+      sb.href = blobCache[fs.name]; sb.setAttribute("download", fs.name);
+      if (IOS && navigator.canShare && navigator.canShare({ files: [fs] }))
+        sb.onclick = e => { e.preventDefault(); navigator.share({ files: [fs] }).catch(() => {}); };
+    }
     const drive = $("hasilDrive");
     drive.hidden = !h.lihat;
     if (h.lihat) drive.href = h.lihat;
@@ -192,12 +208,23 @@
       : ios ? "Ketuk Simpan ke Foto, lalu pilih “Simpan Gambar”. Foto masuk ke aplikasi Foto."
       : IOS ? "Foto tersimpan di aplikasi File → Unduhan. Atau tekan lama gambar di atas, lalu pilih “Tambahkan ke Foto”."
       : "Foto tersimpan di folder Download dan muncul di Galeri atau Google Foto, album Download.";
+    if (h.stiker && !vid) $("hasilCatatan").textContent += " Stiker saja berupa PNG transparan 9:16 untuk ditempel di Story.";
   }
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   // Foto utuh yang dikirim TV (berkas), atau cadangan bila Drive gagal (unduh berupa data:).
   const sumberBerkas = h => h.berkas || (h.unduh && h.unduh.startsWith("data:") ? h.unduh : null);
   const fileCache = {};
+  function fileDari(dataUrl, nama, mimeAwal) {
+    if (!fileCache[nama]) {
+      const [kepala, isi] = dataUrl.split(",");
+      const mime = (kepala.match(/data:([^;]+)/) || [])[1] || mimeAwal;
+      const bin = atob(isi), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      fileCache[nama] = new File([arr], nama, { type: mime });
+    }
+    return fileCache[nama];
+  }
   function berkasFile(h) {
     if (!fileCache[h.nama]) {
       const [kepala, isi] = sumberBerkas(h).split(",");
@@ -231,13 +258,17 @@
     if (!sesiSaya) return;
     lepasSesi.forEach(f => f()); lepasSesi = [];
     sesiUsai.add(sesiSaya);
-    Object.keys(hasilSesi).sort().reverse().forEach(k => galeri.unshift(hasilSesi[k]));
+    Object.keys(hasilSesi).sort().reverse().forEach(k => {
+      const h = hasilSesi[k];
+      if (h.stiker) galeri.unshift({ jenis: "stiker", format: "stiker", nama: h.stikerNama || "stiker.png", berkas: h.stiker, pratinjau: h.stiker });
+      galeri.unshift(h);
+    });
     sesiSaya = null; info = null; hasilSesi = {}; batas = 0; ingin = false;
     const [j, t] = ALASAN[alasan] || ALASAN.pengguna;
     $("selesaiJudul").textContent = j;
     const siap = galeri.filter(g => g.unduh || g.berkas);
     $("selesaiTeks").textContent = siap.length ? (t ? t + " " : "") + "Fotomu:" : (t || "Pindai QR lagi kapan saja untuk berfoto.");
-    $("galeri").innerHTML = siap.map(g => `<a href="${hrefUnduh(g)}" download="${g.nama}"${sumberBerkas(g) ? "" : ' target="_blank" rel="noopener"'}><img src="${g.pratinjau}" alt="${g.jenis === "video" ? "Boomerang" : "Foto"} ${g.nama}"><b>${g.jenis === "video" ? "🔁 Boomerang" : String(g.format || "").startsWith("strip") ? "🎞️ Strip" : ((P.format.find(f => f.id === g.format) || {}).nama || "")}</b></a>`).join("");
+    $("galeri").innerHTML = siap.map(g => `<a href="${hrefUnduh(g)}" download="${g.nama}"${sumberBerkas(g) ? "" : ' target="_blank" rel="noopener"'}><img src="${g.pratinjau}" alt="${g.jenis === "video" ? "Boomerang" : "Foto"} ${g.nama}"><b>${g.jenis === "video" ? "🔁 Boomerang" : String(g.format || "").startsWith("strip") ? "🎞️ Strip" : g.jenis === "stiker" ? "Stiker" : ((P.format.find(f => f.id === g.format) || {}).nama || "")}</b></a>`).join("");
     $("catatanHapus").hidden = !siap.some(g => g.lihat);
     ke("selesai");
   }
@@ -248,7 +279,12 @@
     b.className = "chip" + (jenis === "filter" ? "" : " polos");
     b.dataset.jenis = jenis; b.dataset.id = item.id;
     b.innerHTML = (jenis === "filter" ? `<i style="filter:${item.css}"></i>` : "") + item.nama;
-    b.addEventListener("click", () => { opsi[jenis] = item.id; tandai(); kirim("atur", opsi); });
+    b.addEventListener("click", () => {
+      opsi[jenis] = jenis === "mk" ? Number(item.id) : item.id;
+      if (jenis === "mk") pilihanMK = opsi.mk;
+      if (jenis === "frame" && item.id === "rute" && !opsi.mk) opsi.mk = pilihanMK;
+      rapikanFormat(); tandai(); kirim("atur", opsiKirim());
+    });
     return b;
   }
   P.filter.forEach(f => $("pilFilter").appendChild(chip(f, "filter")));
@@ -265,23 +301,32 @@
     c.innerHTML = `<span aria-hidden="true" style="display:inline-block;width:14px;padding:2px;border:2px solid currentColor;border-radius:3px;margin-right:3px">${fotoIkon}</span>` + s.nama;
     $("pilJumlah").appendChild(c);
   });
+  for (let i = 1; i <= 6; i++) $("pilMK").appendChild(chip({ id: String(i), nama: i === 6 ? "6+" : String(i) }, "mk"));
+  // Story 9:16 hanya untuk Rute MK; Lebar 16:9 tidak untuk Rute MK (sama dengan aturan di TV).
+  const formatBoleh = f => !(f.khusus && f.khusus !== opsi.frame) && !(opsi.frame === "rute" && f.id === "lebar");
+  function rapikanFormat() {
+    const f = P.format.find(x => x.id === opsi.format);
+    if (!f || !formatBoleh(f)) opsi.format = "feed";
+  }
   P.mode.forEach(m => {
     const b = document.createElement("button");
     b.dataset.jenis = "mode"; b.dataset.id = m.id; b.textContent = { foto: "📸 Foto", strip: "🎞️ Strip", boomerang: "🔁 Boomerang" }[m.id];
-    b.addEventListener("click", () => { opsi.mode = m.id; tandai(); kirim("atur", opsi); });
+    b.addEventListener("click", () => { opsi.mode = m.id; tandai(); kirim("atur", opsiKirim()); });
     $("pilMode").appendChild(b);
   });
 
   const inTeks = $("inTeks");
   const labelRana = () => opsi.mode === "boomerang" ? "Rekam boomerang" : opsi.mode === "strip" ? `Mulai strip (${opsi.jumlah} foto)` : "Jepret";
   function tandai() {
-    document.querySelectorAll(".chip,.mode button").forEach(c => c.setAttribute("aria-pressed", String(opsi[c.dataset.jenis] === c.dataset.id)));
+    document.querySelectorAll(".chip,.mode button").forEach(c => c.setAttribute("aria-pressed", String(String(opsi[c.dataset.jenis]) === c.dataset.id)));
+    document.querySelectorAll('#pilFormat .chip').forEach(c => { c.hidden = !formatBoleh(P.format.find(x => x.id === c.dataset.id)); });
     const f = P.frame.find(x => x.id === opsi.frame), strip = opsi.mode === "strip";
     if (!fitur.boomerang && opsi.mode === "boomerang") opsi.mode = "foto";
     const tBoom = document.querySelector('#pilMode [data-id="boomerang"]'); if (tBoom) tBoom.hidden = !fitur.boomerang;
     $("grupJumlah").hidden = !strip;
     $("grupFormat").hidden = strip;
     $("grupBingkai").hidden = strip;
+    $("grupMK").hidden = strip || opsi.frame !== "rute";
     $("grupTeks").hidden = !fitur.teks || !(strip || (f && f.teks));
     $("labelTeks").textContent = strip ? "Tulisan di bawah strip" : "Tulisan di polaroid";
     inTeks.placeholder = strip ? "Misalnya: Hari-hari yang tak terlupakan" : "Tulis sesuatu, misalnya: Hari pertama kuliah!";
@@ -294,7 +339,7 @@
     $("hitungTeks").textContent = inTeks.value.length + "/" + P.MAKS_TEKS;
     opsi.teks = inTeks.value;
     clearTimeout(tTeks);
-    tTeks = setTimeout(() => kirim("atur", opsi), 350);
+    tTeks = setTimeout(() => kirim("atur", opsiKirim()), 350);
   });
   inTeks.addEventListener("keydown", e => { if (e.key === "Enter") inTeks.blur(); });
 
@@ -315,7 +360,11 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-aksi]"); if (!b) return;
     const a = b.dataset.aksi;
-    if (a === "baru") { ingin = true; haloAt = 0; ke("hubung"); evaluasi(); }
+    if (a === "baru") {
+      haloAt = 0;
+      if (RUTE) { ingin = false; renderMK(); ke("mk"); }   // pilih jumlah MK lagi
+      else { ingin = true; ke("hubung"); evaluasi(); }
+    }
     else if (a === "muatUlang") location.reload();
     else if (a === "jepret") { kirim("jepret"); $("rana").disabled = true; }
     else if (a === "lagi") kirim("lagi");
@@ -341,6 +390,46 @@
     }
   }, 500);
 
+  /* ---------------- Layar "Berapa MK kamu hari ini?" ---------------- */
+  function renderMK() {
+    if (!RUTE) return;
+    const mk = pilihanMK, d = { mk, waktu: new Date(), lokasi: "Lorong " + LOKASI, aksen: tema.aksen, ambang: tema.ambang };
+    const lv = SpotRute.level(mk, tema.ambang);
+    document.querySelector("section.mk").style.setProperty("--aksen", SpotRute.bacaAksen(tema.aksen));
+    $("mkAngka").textContent = SpotRute.labelMK(mk);
+    $("mkKurang").disabled = mk <= 1; $("mkTambah").disabled = mk >= SpotRute.MK_MAKS;
+    document.querySelectorAll("#mkChip button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.mk) === mk)));
+    document.querySelectorAll("#mkMeter span").forEach((s, i) => s.classList.toggle("on", i <= lv));
+    $("mkLevel").textContent = `LEVEL ${lv + 1} DARI 4`;
+    $("mkNama").textContent = SpotRute.LEVEL[lv].nama;
+    const cv = $("mkRute"), dpr = Math.min(3, window.devicePixelRatio || 1), ukuran = 220;
+    if (cv.width !== ukuran * dpr) { cv.width = ukuran * dpr; cv.height = ukuran * dpr; }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    SpotRute.gambarPratinjau(ctx, ukuran, d);
+  }
+  function aturMK(n) { pilihanMK = Math.max(1, Math.min(SpotRute.MK_MAKS, n)); renderMK(); }
+  function mulaiDariMK(pakaiRute) {
+    mulaiRute = pakaiRute;
+    if (pakaiRute) { opsi.frame = "rute"; opsi.mk = pilihanMK; opsi.format = "feed"; }
+    ingin = true; haloAt = 0; ke("hubung"); evaluasi();
+  }
+  if (RUTE) {
+    $("mkTanggal").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" }).format(new Date()).replace(/\./g, "");
+    for (let i = 1; i <= SpotRute.MK_MAKS; i++) {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.mk = i; b.textContent = SpotRute.labelMK(i);
+      b.addEventListener("click", () => aturMK(i));
+      $("mkChip").appendChild(b);
+    }
+    $("mkKurang").addEventListener("click", () => aturMK(pilihanMK - 1));
+    $("mkTambah").addEventListener("click", () => aturMK(pilihanMK + 1));
+    $("mkAmbil").addEventListener("click", () => mulaiDariMK(true));
+    $("mkLewati").addEventListener("click", () => mulaiDariMK(false));
+    renderMK();
+    SpotRute.siap().then(renderMK);
+  }
+
   /* ---------------- Mulai ---------------- */
   T.masuk().then(u => {
     uid = u;
@@ -349,6 +438,10 @@
       if (diAntrean && !antreanData[uid] && !(layarData && layarData.owner === uid)) diAntrean = false;  // dilewati TV
       evaluasi();
     });
-    T.dengar("layar", l => { layarData = l; layarAt = Date.now(); evaluasi(); });
+    T.dengar("layar", l => {
+      layarData = l; layarAt = Date.now();
+      if (RUTE && l && l.tema && JSON.stringify(l.tema) !== JSON.stringify(tema)) { tema = l.tema; renderMK(); }
+      evaluasi();
+    });
   }).catch(e => { console.error(e); infoLayar("Tidak dapat terhubung", "Periksa koneksi internet HP-mu, lalu coba lagi.", true); });
 })();

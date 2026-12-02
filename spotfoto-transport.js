@@ -36,13 +36,14 @@
       { id: "pita",     nama: "Pita lorong" },
       { id: "cctv",     nama: "Kamera lorong" },
       { id: "polaroid", nama: "Polaroid", teks: true },
+      { id: "rute",     nama: "Rute MK" },   // tema stiker level ruwet (spotfoto-rute.js)
       { id: "film",     nama: "Rol film" },
       { id: "polos",    nama: "Tanpa bingkai" }
     ],
     // foto = ukuran bagian foto (diberi bingkai); kartu = posisi foto di poster Story
     format: [
       { id: "feed",       nama: "Feed 4:5",        w: 1080, h: 1350, foto: [1080, 1350] },
-      // Format Story (foto di poster 9:16) dihapus: hasil cukup fotonya saja.
+      { id: "story",      nama: "Story 9:16",      w: 1080, h: 1920, foto: [1080, 1920], khusus: "rute" },   // hanya untuk bingkai Rute MK
       { id: "lebar",      nama: "Lebar 16:9",      w: 1600, h: 900,  foto: [1600, 900] }
     ],
     mode: [

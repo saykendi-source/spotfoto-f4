@@ -1,0 +1,8 @@
+/* Barlow dan Barlow Semi Condensed (SIL Open Font License, lihat OFL.txt).
+   Disimpan di repo supaya tema Rute MK tidak bergantung pada Google Fonts di TV box. */
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: normal; font-display: swap; src: url("Barlow-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-style: normal; font-display: swap; src: url("Barlow-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: normal; font-display: swap; src: url("Barlow-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-style: normal; font-display: swap; src: url("BarlowSemiCondensed-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-style: normal; font-display: swap; src: url("BarlowSemiCondensed-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 800; font-style: normal; font-display: swap; src: url("BarlowSemiCondensed-ExtraBold.woff2") format("woff2"); }

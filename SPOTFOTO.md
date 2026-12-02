@@ -18,6 +18,9 @@ HP (spot.html) ──perintah──► Firebase Realtime DB ◄──status/hasi
 | `spotfoto-config.js` | Satu-satunya tempat pengaturan (Firebase, Apps Script, teks bingkai, dll.) |
 | `spotfoto-transport.js` | Lapisan data: Firebase (dengan Auth) atau mode lokal untuk uji coba; daftar filter, bingkai, ukuran |
 | `spotfoto.js` | Modul TV: sesi, antrean, kamera, bingkai, unggah, catatan |
+| `spotfoto-rute.js` | Tema **Rute MK**: aturan level, pembuat rute, stiker (dipakai TV dan HP) |
+| `fonts/` | Barlow dan Barlow Semi Condensed (OFL) untuk stiker, dimuat dari repo sendiri |
+| `manifest.json`, `ikon-*.png` | Supaya halaman TV bisa dipasang sebagai aplikasi layar penuh di Chrome |
 | `spot.html`, `spot.js` | Halaman HP yang dibuka dari QR |
 | `cek-perangkat.html` | Pemeriksaan TV box + tempat menyimpan login akun TV |
 | `cetak-qr.html` | Poster QR A5 untuk dicetak |
@@ -66,6 +69,8 @@ Lembar **Pengaturan** dibaca TV setiap 5 menit, jadi perubahan berlaku tanpa men
 | `TEKS_AKTIF` | `FALSE` menyembunyikan kolom tulisan polaroid |
 | `JUDUL`, `NAMA_TEMPAT` | Teks pada bingkai, misalnya `NAMA_TEMPAT = Wisuda Oktober 2026` untuk acara |
 | `KATA_TERLARANG` | Daftar kata (dipisah koma) yang ditolak di tulisan polaroid |
+| `WARNA_AKSEN` | Warna aksen stiker Rute MK, format `#RRGGBB` (bawaan `#FF7A2F`) |
+| `AMBANG_LEVEL` | Jumlah MK minimal untuk Level 1, 2, 3, 4 (bawaan `1,2,3,5`) |
 | `KUNCI@LOKASI` | Pengaturan khusus satu lokasi, misalnya `NAMA_TEMPAT@F6` |
 
 Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` (isi tulisan polaroid), `teks_ditolak`, `kode_salah`, `sesi_selesai` (alasan, jumlah foto, durasi), `unggah`, `unggah_ditolak`, `galat`, dan `perawatan`. Log dirapikan otomatis bila lebih dari 20.000 baris.
@@ -90,11 +95,27 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 | Ukuran | Hasil | Keterangan |
 |---|---|---|
 | Feed 4:5 | 1080 × 1350 | Bagian tengah kamera; cocok untuk 1–2 orang |
-| Story 9:16 | 1080 × 1920 | Foto 4:5 sebagai kartu di poster 9:16 |
-| Story rombongan | 1080 × 1920 | Foto 16:9 utuh di poster 9:16; cocok untuk 3 orang atau lebih |
+| Story 9:16 | 1080 × 1920 | Hanya untuk bingkai Rute MK; bagian tengah kamera |
 | Lebar 16:9 | 1600 × 900 | Seluruh gambar kamera |
 
 Di layar TV, area di luar foto diredupkan; label dan info kelas berikutnya dipindah ke sisi kiri/kanan agar area foto bersih.
+
+## Tema Rute MK (stiker level ruwet)
+
+1. Setelah scan QR, HP menampilkan **Berapa MK kamu hari ini?** (−/+, chip 1–6+, pratinjau level dan rute). Layar ini muncul sebelum HP menghubungi TV, jadi tidak memakai jatah waktu layar maupun jeda 20 detik. **Lewati** memakai bingkai biasa.
+2. **Ambil foto** memilih bingkai **Rute MK** secara otomatis. Bingkai lain tetap bisa dipilih; jumlah MK bisa diubah di layar kamera.
+3. Hasil: foto **Feed 4:5** atau **Story 9:16** dengan stiker tegak di tengah foto (susunan sama dengan stiker saja) (Lebar 16:9 tidak tersedia untuk tema ini), ditambah **stiker saja** berupa PNG transparan 1080 × 1920. Keduanya dikirim ke HP dan disimpan ke Drive.
+
+| Jumlah MK (bawaan) | Level | Rute |
+|---|---|---|
+| 1 | 1 · Kuliah Santai | Goresan bolak-balik diagonal, garis paling tebal |
+| 2 | 2 · Lumayan | Satu elips miring diputari 7 kali |
+| 3–4 | 3 · Hari Sibuk | Ekor masuk, gumpalan liar 13 putaran, dua lonjakan, ekor keluar |
+| 5+ | 4 · Kuliah Maraton | Angka 8 diputari 28 kali, garis paling tipis |
+
+Rute dibuat dari angka acak ber-seed **tanggal + jumlah MK**: foto ulang di hari yang sama menghasilkan rute yang sama, besok berbeda. Bentuk tiap level (jumlah putaran, variasi ukuran, goyangan, tebal garis) diatur di objek `LEVEL` dalam `spotfoto-rute.js`.
+
+Stiker memakai PNG, jadi `SpotFoto.gs` perlu `"image/png"` di `MIME_BOLEH` (lalu deploy versi baru). Tanpa itu stiker tetap sampai ke HP, tetapi tidak tersimpan di Drive.
 
 ## Mode Strip (foto beruntun)
 

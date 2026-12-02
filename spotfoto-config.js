@@ -25,5 +25,9 @@ window.SPOTFOTO_CONFIG = {
   JEDA_DETIK: 20,
   FORMAT_AWAL: "feed",
 
-  BOOMERANG: false          // ditunda; ubah ke true untuk mengaktifkan kembali
+  BOOMERANG: false,         // ditunda; ubah ke true untuk mengaktifkan kembali
+
+  // Tema Rute MK. Bisa juga diubah dari Sheet (kunci WARNA_AKSEN dan AMBANG_LEVEL).
+  WARNA_AKSEN: "#FF7A2F",
+  AMBANG_LEVEL: "1,2,3,5"   // jumlah MK minimal untuk Level 1, 2, 3, 4
 };
