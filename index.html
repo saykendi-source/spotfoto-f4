@@ -378,6 +378,7 @@ const CONFIG = {
   CEK_APLIKASI_MENIT: 10,                   // cek apakah index.html di server sudah diperbarui
   DURASI_TAMPILAN: { board: 40, timeline: 15 }, // detik per tampilan
   BARIS_PER_KOLOM: 6,                       // 2 kolom x 6 baris = 12 ruang per halaman
+  GESER_ANTI_BURNIN: false,                 // true hanya untuk TV OLED/plasma; TV LCD tidak perlu
   PAKAI_OFFLINE: true                       // daftarkan service worker (sw.js)
 };
 
@@ -493,8 +494,32 @@ function fit(){
   stage.style.transform = `translate(${(vp.width - 1920 * s) / 2 + shift.x}px, ${(vp.height - 1080 * s) / 2 + shift.y}px) scale(${s})`;
 }
 addEventListener("resize", fit);
-// Geser sedikit tiap 2 menit untuk mencegah burn-in di TV OLED.
-setInterval(() => { shift = { x: Math.round(Math.random() * 6 - 3), y: Math.round(Math.random() * 6 - 3) }; fit(); }, 120000);
+// Geser sedikit untuk mencegah burn-in, hanya untuk TV OLED (lihat CONFIG.GESER_ANTI_BURNIN).
+// Di TV LCD tidak perlu: setiap geseran menggambar ulang seluruh layar dan terlihat seperti kedutan.
+if (CONFIG.GESER_ANTI_BURNIN) setInterval(() => { shift = { x: Math.round(Math.random() * 6 - 3), y: Math.round(Math.random() * 6 - 3) }; fit(); }, 30 * 60000);
+
+/* Perbarui isi elemen tanpa membuang elemen yang tidak berubah.
+   Mengganti innerHTML setiap menit membuat semua panel kaca (blur) dibuat ulang,
+   animasi titik "Berlangsung" mulai dari awal, dan di TV box sering terlihat berkedip. */
+function morph(a, b){
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeType !== 1) return;
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  isiSama(a, [...b.childNodes]);
+}
+function isiSama(el, baru){
+  const lama = [...el.childNodes];
+  baru.forEach((n, i) => { if (i < lama.length) morph(lama[i], n); else el.appendChild(n); });
+  for (let i = baru.length; i < lama.length; i++) lama[i].remove();
+}
+function setIsi(el, html){
+  if (el._html === html) return;           // tidak ada yang berubah
+  el._html = html;
+  const t = document.createElement("template"); t.innerHTML = html;
+  isiSama(el, [...t.content.childNodes]);
+}
 
 /* =====================================================================
    STATE DATA
@@ -872,6 +897,9 @@ function buildViews(){
   let h = "";
   for (let i = 0; i < pages; i++) h += `<section class="view" data-kind="board" data-page="${i}" aria-label="Status ruang"><div class="board"></div></section>`;
   if (ROOMS.length) h += `<section class="view" data-kind="timeline" aria-label="Linimasa hari ini"><div class="tl"></div></section>`;
+  // Kerangka tampilan hanya dibuat ulang bila jumlah halaman berubah (bukan setiap data diperbarui).
+  if ($("views")._kerangka === h && VIEWS.length) { buildTimeline(); return; }
+  $("views")._kerangka = h;
   $("views").innerHTML = h;
   VIEWS = [...$("views").children].map(el => ({
     el, kind: el.dataset.kind, page: Number(el.dataset.page || 0),
@@ -891,15 +919,16 @@ function showView(i){
 function renderBoards(t){
   VIEWS.filter(v => v.kind === "board").forEach(v => {
     if (!ROOMS.length) {
+      v.el._kerangka = true;
       v.el.innerHTML = `<div class="empty">${RAW ? "Belum ada ruang yang terdaftar. Isi lembar Ruang di Google Sheets." : "Data jadwal belum dapat dimuat. Periksa koneksi internet atau URL sumber data."}</div>`;
       return;
     }
-    const box = v.el.querySelector(".board");
-    if (!box) return;
+    let box = v.el.querySelector(".board");
+    if (!box) { v.el.innerHTML = `<div class="board"></div>`; box = v.el.querySelector(".board"); }
     const rooms = ROOMS.slice(v.page * perHalaman(), (v.page + 1) * perHalaman());
     const half = Math.ceil(rooms.length / 2);
     const cols = [rooms.slice(0, half), rooms.slice(half)];
-    box.innerHTML = cols.map((list, ci) => {
+    setIsi(box, cols.map((list, ci) => {
       let h = "", prev = null;
       list.forEach(r => {
         if (r.gedung !== prev) {
@@ -909,7 +938,7 @@ function renderBoards(t){
         h += rowHTML(r, roomState(r.id, t), t);
       });
       return `<div class="col">${h}</div>`;
-    }).join("");
+    }).join(""));
   });
 }
 
@@ -926,12 +955,14 @@ function buildTimeline(){
       h += `<div class="tl-ev${x.batal ? " batal" : ""}" data-end="${b}" style="left:${pos(a)}%;width:${pos(b) - pos(a)}%;--c:${x.warna}">${esc(x.kode)} ${esc(x.kelas)}</div>`;
     h += `<div class="tl-now"></div></div>`;
   }
-  v.el.querySelector(".tl").innerHTML = h;
+  setIsi(v.el.querySelector(".tl"), h);
 }
 
 function buildTicker(){
   const tr = $("tickTrack");
   const items = NOTICES.map(p => `<span>${esc(p)}</span>`).join("");
+  if (tr._html === items) return;          // pengumuman sama: teks berjalan tidak diulang dari awal
+  tr._html = items;
   tr.innerHTML = items + items;
   const setDur = () => tr.style.setProperty("--dur", Math.max(25, tr.scrollWidth / 2 / 90) + "s");
   requestAnimationFrame(setDur);
@@ -979,7 +1010,7 @@ function tick(){
 
   const t = nowMin();
   const hh = Math.floor(t / 60), mm = Math.floor(t % 60), ss = Math.floor((t * 60) % 60);
-  $("jam").innerHTML = `${pad(hh)}:${pad(mm)}<small>${pad(ss)}</small>`;
+  setIsi($("jam"), `${pad(hh)}:${pad(mm)}<small>${pad(ss)}</small>`);
   $("offJam").textContent = `${pad(hh)}:${pad(mm)}`;
   $("tanggal").textContent = tglFmt.format(real);
   document.body.classList.toggle("sim", clock.sim);
