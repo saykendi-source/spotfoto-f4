@@ -67,7 +67,9 @@ Lembar **Pengaturan** dibaca TV setiap 5 menit, jadi perubahan berlaku tanpa men
 |---|---|
 | `FOTO_AKTIF` | `FALSE` mematikan Spot Foto (HP melihat "Spot Foto sedang tidak aktif"); jadwal tetap tampil |
 | `TEKS_AKTIF` | `FALSE` menyembunyikan kolom tulisan polaroid |
-| `JUDUL`, `NAMA_TEMPAT` | Teks pada bingkai, misalnya `NAMA_TEMPAT = Wisuda Oktober 2026` untuk acara |
+| `JUDUL`, `NAMA_TEMPAT` | `NAMA_TEMPAT` kosong = tidak ada tulisan lokasi di bingkai. Isi untuk acara, misalnya `Wisuda Oktober 2026` |
+| `KAMPUS` | Dipakai hanya bila logo gagal dimuat (cap teks cadangan) |
+| `PROMOSI` | Teks promosi kecil di bingkai, misalnya akun Instagram atau situs prodi (kosong = tidak tampil) |
 | `KATA_TERLARANG` | Daftar kata (dipisah koma) yang ditolak di tulisan polaroid |
 | `WARNA_AKSEN` | Warna aksen stiker Rute MK, format `#RRGGBB` (bawaan `#FF7A2F`) |
 | `AMBANG_LEVEL` | Jumlah MK minimal untuk Level 1, 2, 3, 4 (bawaan `1,2,3,5`) |
@@ -89,6 +91,10 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 
 - HP yang datang saat layar dipakai mendapat **nomor antrean** dan otomatis mendapat giliran. HP yang dipanggil punya 15 detik untuk merespons; jika tidak, giliran pindah ke berikutnya. Menutup halaman otomatis keluar dari antrean.
 - TV mengirim **detak** setiap 5 detik. Jika TV mati atau putus koneksi, HP menampilkan "Layar terputus" (langsung bila Firebase mendeteksi putus, paling lambat 15 detik).
+
+## Logo prodi di bingkai
+
+Bingkai Polaroid, Pita lorong, dan Strip memakai `logo-prodi.png` (PNG transparan) dari folder yang sama dengan `index.html`. Untuk mengganti logo, unggah PNG baru dengan nama yang sama. Bila berkas tidak ada, bingkai otomatis memakai cap teks (lencana "TI" + nama prodi).
 
 ## Data di Firebase tetap kecil
 

@@ -32,16 +32,12 @@
       { id: "normal", nama: "Normal", css: "none" },
       { id: "hangat", nama: "Hangat", css: "sepia(.28) saturate(1.25) contrast(1.05) brightness(1.04)" },
       { id: "film",   nama: "Film",   css: "contrast(1.18) saturate(.82) sepia(.12) brightness(1.02)" },
-      { id: "cerah",  nama: "Cerah",  css: "brightness(1.12) saturate(1.35) contrast(1.05)" },
-      { id: "sejuk",  nama: "Sejuk",  css: "saturate(1.1) hue-rotate(-12deg) brightness(1.05)" },
       { id: "hitam",  nama: "Hitam putih", css: "grayscale(1) contrast(1.22) brightness(1.04)" }
     ],
     frame: [
       { id: "pita",     nama: "Pita lorong" },
-      { id: "cctv",     nama: "Kamera lorong" },
-      { id: "polaroid", nama: "Polaroid", teks: true },
       { id: "rute",     nama: "Rute MK" },   // tema stiker level ruwet (spotfoto-rute.js)
-      { id: "film",     nama: "Rol film" },
+      { id: "polaroid", nama: "Polaroid", teks: true },
       { id: "polos",    nama: "Tanpa bingkai" }
     ],
     // foto = ukuran bagian foto (diberi bingkai); kartu = posisi foto di poster Story

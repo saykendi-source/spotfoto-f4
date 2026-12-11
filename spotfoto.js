@@ -37,7 +37,10 @@
     SIMPAN_CERMIN: true,
     MUTU_JPEG: .9,
     FORMAT_AWAL: "feed",
-    JUDUL: "Teknik Informatika",
+    JUDUL: "Teknologi Informasi",
+    KAMPUS: "UMY",             // tampil di samping nama prodi pada bingkai; bisa diganti dari Sheet
+    PROMOSI: "",               // mis. akun Instagram atau situs prodi; kosong = tidak ditampilkan
+    LOGO: "logo-prodi.png",    // logo prodi (PNG transparan, satu folder dengan index.html); kosong = cap teks
     NAMA_TEMPAT: "",
     BATAS_KAMERA_DETIK: 15,
     KATA_TERLARANG: [],
@@ -48,7 +51,8 @@
     BOOM_LEBAR: 720, BOOM_BINGKAI: 18, BOOM_JEDA_MS: 70, BOOM_PUTARAN: 4, BOOM_BITRATE: 3500000
   }, window.SPOTFOTO_CONFIG || {});
   C.LOKASI = SpotTransport.bersihLokasi(qs.get("lokasi") || C.LOKASI);
-  const NAMA_TEMPAT_AWAL = C.NAMA_TEMPAT || "Lorong Gedung " + C.LOKASI;
+  // Kosong = tidak ada tulisan lokasi di bingkai. Isi dari Sheet untuk acara, mis. "Wisuda 2026".
+  const NAMA_TEMPAT_AWAL = C.NAMA_TEMPAT || "";
   const KATA_DASAR = C.KATA_TERLARANG.slice();
   C.NAMA_TEMPAT = NAMA_TEMPAT_AWAL;
 
@@ -325,6 +329,8 @@
     if ("FOTO_AKTIF" in p) fiturFoto = p.FOTO_AKTIF !== false;
     if ("TEKS_AKTIF" in p) C.TEKS_AKTIF = p.TEKS_AKTIF !== false;
     if (p.JUDUL) C.JUDUL = String(p.JUDUL);
+    if ("KAMPUS" in p) C.KAMPUS = String(p.KAMPUS || "");
+    if ("PROMOSI" in p) C.PROMOSI = String(p.PROMOSI || "");
     C.NAMA_TEMPAT = p.NAMA_TEMPAT ? String(p.NAMA_TEMPAT) : NAMA_TEMPAT_AWAL;
     if (Array.isArray(p.KATA_TERLARANG)) C.KATA_TERLARANG = KATA_DASAR.concat(p.KATA_TERLARANG);
     if (p.WARNA_AKSEN) C.WARNA_AKSEN = String(p.WARNA_AKSEN);
@@ -558,6 +564,59 @@
     ctx.textBaseline = "alphabetic";
   }
 
+  /* ---------------------------------------------------------------
+     MEREK PRODI di bingkai (promosi Teknologi Informasi)
+     --------------------------------------------------------------- */
+  const merekProdi = () => C.JUDUL + (C.KAMPUS ? " " + C.KAMPUS : "");
+  // Logo prodi dimuat sekali. Bila gagal dimuat, bingkai memakai cap teks (lencana + nama prodi).
+  const LOGO = new Image();
+  let logoSiap = false;
+  const logoMuat = new Promise(selesai => {
+    if (!C.LOGO) return selesai();
+    LOGO.onload = () => { logoSiap = true; selesai(); try { if (state === "kamera" || state === "siap") gambarPreviewBingkai(); } catch (e) {} };
+    LOGO.onerror = () => { console.warn("Spot Foto: logo tidak dapat dimuat:", C.LOGO); selesai(); };
+    LOGO.src = C.LOGO;
+  });
+  // Gambar logo setinggi h. rata: "kiri" (x = tepi kiri), "kanan" (x = tepi kanan), "tengah" (x = titik tengah).
+  // Mengembalikan lebar logo.
+  function gambarLogo(ctx, x, y, h, rata) {
+    const w = h * LOGO.naturalWidth / LOGO.naturalHeight;
+    const x0 = rata === "kanan" ? x - w : rata === "tengah" ? x - w / 2 : x;
+    ctx.drawImage(LOGO, x0, y, w, h);
+    return w;
+  }
+  // Singkatan dari huruf awal nama prodi: "Teknologi Informasi" -> "TI".
+  const singkatan = () => (C.JUDUL.match(/\b[A-Za-z]/g) || ["T", "I"]).join("").toUpperCase().slice(0, 3);
+  // Lencana kotak membulat berisi singkatan prodi, ukuran u x u, sudut kiri atas (x, y).
+  function lencanaTI(ctx, x, y, u) {
+    ctx.save();
+    const g = ctx.createLinearGradient(x, y, x + u, y + u);
+    g.addColorStop(0, "#1d5fd1"); g.addColorStop(1, "#0b2f73");
+    ctx.fillStyle = g; rrect(ctx, x, y, u, u, u * .26); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const sk = singkatan();
+    ctx.font = `800 ${u * (sk.length > 2 ? .38 : .48)}px ${FONT}`;
+    ctx.fillText(sk, x + u / 2, y + u * .53);
+    ctx.restore();
+  }
+  // Cap prodi rata kanan pada (xKanan, yTengah): lencana + nama prodi + kampus/promosi.
+  // Mengembalikan lebar yang terpakai.
+  function capProdi(ctx, xKanan, yTengah, s) {
+    const u = 70 * s, jarak = 16 * s;
+    const baris1 = C.JUDUL, baris2 = [C.KAMPUS, C.PROMOSI].filter(Boolean).join("  ·  ");
+    ctx.save();
+    ctx.font = `800 ${30 * s}px ${FONT}`; const w1 = ctx.measureText(baris1).width;
+    ctx.font = `700 ${22 * s}px ${FONT}`; const w2 = baris2 ? ctx.measureText(baris2).width : 0;
+    const wt = Math.max(w1, w2), xt = xKanan - wt;
+    lencanaTI(ctx, xt - jarak - u, yTengah - u / 2, u);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#0b2f73"; ctx.font = `800 ${30 * s}px ${FONT}`;
+    ctx.fillText(baris1, xt, baris2 ? yTengah + 2 * s : yTengah + 11 * s);
+    if (baris2) { ctx.fillStyle = "#1d5fd1"; ctx.font = `700 ${22 * s}px ${FONT}`; ctx.fillText(baris2, xt, yTengah + 30 * s); }
+    ctx.restore();
+    return u + jarak + wt;
+  }
+
   function gambarBingkai(ctx, id, W, H, waktu) {
     const d = waktu || new Date();
     const s = Math.min(W, H) / 1080, tegak = W / H < 1.2;
@@ -566,42 +625,26 @@
     ctx.textBaseline = "alphabetic";
 
     if (id === "pita") {
-      const m = 48 * s, h = 128 * s;
-      ctx.font = `800 ${48 * s}px ${FONT}`;
-      const w1 = ctx.measureText(C.NAMA_TEMPAT).width;
-      ctx.font = `700 ${25 * s}px ${FONT}`;
-      const w2 = ctx.measureText(C.JUDUL).width;
-      const lebar = Math.max(w1, w2) + 118 * s;
-      ctx.fillStyle = "rgba(6,22,52,.72)"; rrect(ctx, m, H - m - h, lebar, h, h / 2); ctx.fill();
-      ctx.fillStyle = "#5aa2ff"; ctx.beginPath(); ctx.arc(m + 54 * s, H - m - h / 2, 13 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = `700 ${25 * s}px ${FONT}`;
-      ctx.fillText(C.JUDUL, m + 86 * s, H - m - h + 50 * s);
-      ctx.fillStyle = "#fff"; ctx.font = `800 ${48 * s}px ${FONT}`;
-      ctx.fillText(C.NAMA_TEMPAT, m + 86 * s, H - m - 30 * s);
-      const t = tgl.format(d) + "  " + jam, hp = 66 * s, f = `700 ${28 * s}px ${FONT}`;
-      if (tegak) pil(ctx, t, f, W - m, m, hp, true);           // potret: tanggal di kanan atas
-      else pil(ctx, t, f, W - m, H - m - hp, hp, true);        // lebar: tanggal di kanan bawah
-    }
-
-    else if (id === "cctv") {
-      const m = 60 * s, p = 100 * s, fs = (tegak ? 32 : 38) * s;
-      ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.lineWidth = 6 * s; ctx.lineCap = "round";
-      [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
-        ctx.beginPath(); ctx.moveTo(x, y + sy * p); ctx.lineTo(x, y); ctx.lineTo(x + sx * p, y); ctx.stroke();
-      });
-      ctx.font = `700 ${fs}px ${FONT_MONO}`;
-      ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 8 * s;
-      const atas = m + 36 * s + fs * .8, kiri = m + 36 * s;
-      ctx.fillStyle = "#ff3b30"; ctx.beginPath(); ctx.arc(kiri + 14 * s, atas - fs * .35, 14 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.fillText("REC", kiri + 38 * s, atas);
-      ctx.fillStyle = "#ffe14d";
-      const cam = "LORONG-" + C.LOKASI + (tegak ? " CAM01" : "  CAM 01");
-      ctx.fillText(cam, W - kiri - ctx.measureText(cam).width, atas);
-      const ts = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
-      const bawah = H - m - 36 * s;
-      ctx.fillText(ts, W - kiri - ctx.measureText(ts).width, bawah);
-      ctx.fillStyle = "#fff"; ctx.font = `700 ${(tegak ? 28 : 34) * s}px ${FONT}`;
-      if (tegak) ctx.fillText(C.JUDUL, kiri, bawah - fs * 1.4); else ctx.fillText(C.JUDUL, kiri, bawah);
+      const m = 48 * s, t = tgl.format(d) + "  " + jam, hp = 66 * s, f = `700 ${28 * s}px ${FONT}`;
+      if (logoSiap) {
+        // Logo langsung di atas foto (tanpa kartu). Pendar putih tipis menjaga logo tetap
+        // terbaca di latar gelap, dan hampir tidak terlihat di latar terang.
+        const hl = 96 * s;
+        ctx.save(); ctx.shadowColor = "rgba(255,255,255,.75)"; ctx.shadowBlur = 14 * s;
+        gambarLogo(ctx, m, H - m - hl, hl, "kiri");
+        ctx.restore();
+      } else {
+        const h = 104 * s, lk = 64 * s;
+        ctx.font = `800 ${44 * s}px ${FONT}`;
+        const lebar = ctx.measureText(merekProdi()).width + 26 * s + lk + 22 * s + 40 * s, y0 = H - m - h;
+        ctx.fillStyle = "rgba(6,22,52,.74)"; rrect(ctx, m, y0, lebar, h, h / 2); ctx.fill();
+        lencanaTI(ctx, m + 22 * s, y0 + (h - lk) / 2, lk);
+        ctx.fillStyle = "#fff"; ctx.fillText(merekProdi(), m + 22 * s + lk + 20 * s, y0 + h / 2 + 15 * s);
+      }
+      const atasKanan = tegak ? m : H - m - hp;
+      pil(ctx, t, f, W - m, atasKanan, hp, true);   // potret: tanggal kanan atas; lebar: kanan bawah
+      if (C.NAMA_TEMPAT) pil(ctx, C.NAMA_TEMPAT, f, W - m, tegak ? m + hp + 14 * s : atasKanan - hp - 14 * s, hp, true);
+      if (C.PROMOSI) pil(ctx, C.PROMOSI, f, W - m, tegak ? m + (hp + 14 * s) * (C.NAMA_TEMPAT ? 2 : 1) : atasKanan - (hp + 14 * s) * (C.NAMA_TEMPAT ? 2 : 1), hp, true);
     }
 
     else if (id === "polaroid") {
@@ -609,44 +652,39 @@
       ctx.fillStyle = "#fbfaf6";
       ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(m, m, W - 2 * m, H - m - b); ctx.fill("evenodd");
       ctx.fillStyle = "rgba(0,0,0,.07)"; ctx.fillRect(m, H - b, W - 2 * m, 3 * s);
+      // Kanan: logo prodi (promosi). Kiri: tulisan tangan, di bawahnya waktu.
+      const xKanan = W - m - 10 * s, yTengah = H - b / 2;
+      let lebarCap;
+      if (logoSiap) {
+        const hl = (tegak ? 104 : 100) * s, adaPromo = !!C.PROMOSI;
+        const yl = yTengah - hl / 2 - (adaPromo ? 16 * s : 0);
+        lebarCap = gambarLogo(ctx, xKanan, yl, hl, "kanan");
+        if (adaPromo) {
+          ctx.fillStyle = "#9b1c24"; ctx.font = `700 ${23 * s}px ${FONT}`; ctx.textAlign = "right";
+          ctx.fillText(C.PROMOSI, xKanan, yl + hl + 30 * s, lebarCap); ctx.textAlign = "start";
+        }
+      } else lebarCap = capProdi(ctx, xKanan, yTengah - 4 * s, s * 1.1);
       const tulisan = opsi.teks || C.NAMA_TEMPAT;
-      const maksLebar = tegak ? W - 2 * m - 20 * s : (W - 2 * m) * .64;
-      let uk = (tegak ? 92 : 104) * s;
-      ctx.font = `700 ${uk}px ${FONT_TANGAN}`;
-      while (ctx.measureText(tulisan).width > maksLebar && uk > 50 * s) { uk -= 3 * s; ctx.font = `700 ${uk}px ${FONT_TANGAN}`; }
-      ctx.fillStyle = "#1f3a6e";
-      const waktuTeks = tgl.format(d) + ", " + jam;
-      ctx.fillStyle = "#1f3a6e";
-      if (tegak) {
-        ctx.fillText(tulisan, m + 10 * s, H - b * .45, maksLebar);
-        ctx.fillStyle = "#7a8291"; ctx.font = `600 ${27 * s}px ${FONT}`;
-        ctx.fillText(waktuTeks + "  ·  " + C.NAMA_TEMPAT, m + 12 * s, H - b * .14, W - 2 * m - 20 * s);
+      const maksLebar = W - 2 * m - lebarCap - 60 * s;
+      const keterangan = tgl.format(d) + ", " + jam + (opsi.teks && C.NAMA_TEMPAT ? "  ·  " + C.NAMA_TEMPAT : "");
+      ctx.font = `600 ${(tegak ? 25 : 27) * s}px ${FONT}`; ctx.fillStyle = "#8a909c";
+      if (tulisan) {
+        let uk = (tegak ? 88 : 100) * s;
+        ctx.font = `700 ${uk}px ${FONT_TANGAN}`;
+        while (ctx.measureText(tulisan).width > maksLebar && uk > 44 * s) { uk -= 3 * s; ctx.font = `700 ${uk}px ${FONT_TANGAN}`; }
+        ctx.fillStyle = "#1f3a6e";
+        ctx.fillText(tulisan, m + 12 * s, H - b * .44, maksLebar);
+        ctx.fillStyle = "#8a909c"; ctx.font = `600 ${(tegak ? 25 : 27) * s}px ${FONT}`;
+        ctx.fillText(keterangan, m + 14 * s, H - b * .15, maksLebar);
       } else {
-        ctx.fillText(tulisan, m + 20 * s, H - b * .38, maksLebar);
-        ctx.fillStyle = "#7a8291"; ctx.font = `600 ${30 * s}px ${FONT}`;
-        ctx.fillText(waktuTeks, W - m - 16 * s - ctx.measureText(waktuTeks).width, H - b * .56);
-        const bawah = opsi.teks ? C.NAMA_TEMPAT + ", " + C.JUDUL : C.JUDUL;
-        ctx.fillText(bawah, W - m - 16 * s - ctx.measureText(bawah).width, H - b * .28);
+        // Tanpa tulisan: waktu saja, sejajar tengah dengan logo.
+        ctx.font = `600 ${(tegak ? 30 : 32) * s}px ${FONT}`;
+        ctx.fillText(keterangan, m + 14 * s, yTengah + 11 * s, maksLebar);
       }
     }
 
     else if (id === "rute" && ADA_RUTE) {
       SpotRute.gambarOverlay(ctx, W, H, dataRute(d));
-    }
-
-    else if (id === "film") {
-      const bar = 110 * s;
-      ctx.fillStyle = "#111";
-      ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
-      ctx.fillStyle = "#e9e3d3";
-      for (let x = 28 * s; x < W; x += 92 * s) { rrect(ctx, x, 26 * s, 50 * s, 34 * s, 7 * s); ctx.fill(); rrect(ctx, x, H - 60 * s, 50 * s, 34 * s, 7 * s); ctx.fill(); }
-      ctx.fillStyle = "#f2a33a"; ctx.font = `700 ${28 * s}px ${FONT}`;
-      ctx.fillText("▸ " + C.LOKASI + "  " + pad(d.getDate()) + "A", 36 * s, bar - 14 * s);
-      const kanan = (tegak ? "LORONG " + C.LOKASI : C.NAMA_TEMPAT.toUpperCase()) + "  400";
-      ctx.fillText(kanan, W - 36 * s - ctx.measureText(kanan).width, bar - 14 * s);
-      ctx.fillText(tgl.format(d), 36 * s, H - bar + 38 * s);
-      const nomor = String(d.getMinutes() % 36 + 1).padStart(2, "0") + "▸";
-      ctx.fillText(nomor, W - 36 * s - ctx.measureText(nomor).width, H - bar + 38 * s);
     }
 
     ctx.restore();
@@ -744,25 +782,40 @@
       ctx.drawImage(f, g.sisi, y, g.foto[0], g.foto[1]);
       ctx.strokeStyle = "rgba(0,0,0,.06)"; ctx.lineWidth = 2; ctx.strokeRect(g.sisi + 1, y + 1, g.foto[0] - 2, g.foto[1] - 2);
     });
-    // Tulisan di bawah: huruf besar berjarak, rata tengah, maksimal 2 baris
+    // Bagian bawah: tulisan (bila ada, maks. 2 baris), logo prodi, lalu tanggal dan promosi.
     const y0 = g.atas + n * g.foto[1] + (n - 1) * g.jarak, ruang = H - y0;
     const tulisan = (opsi.teks || C.NAMA_TEMPAT).toUpperCase(), lebar = W - 2 * g.sisi - 40;
     const spasi = "letterSpacing" in ctx;
-    let uk = 40, baris;
-    do {
+    let uk = 40, baris = [];
+    if (tulisan) do {
       ctx.font = `600 ${uk}px ${FONT}`;
       if (spasi) ctx.letterSpacing = Math.round(uk * .14) + "px";
       baris = bungkusBaris(ctx, tulisan, lebar);
       uk -= 2;
     } while (baris.length > 2 && uk > 28);
     baris = baris.slice(0, 2);
-    const tb = uk + 2, lh = tb * 1.38, kecil = 24, tinggi = baris.length * lh + 18 + kecil;
-    let y = y0 + (ruang - tinggi) / 2 + tb;
+    const tb = uk + 2, lh = tb * 1.32, kecil = 22;
+    const hl = baris.length ? 68 : 92;                // logo lebih besar bila tidak ada tulisan
+    const tinggi = baris.length * lh + (baris.length ? 14 : 0) + hl + 14 + kecil;
+    let y = y0 + (ruang - tinggi) / 2;
     ctx.textAlign = "center"; ctx.fillStyle = "#2b3442";
-    baris.forEach(b => { ctx.fillText(b, W / 2, y); y += lh; });
-    ctx.font = `600 ${kecil}px ${FONT}`; ctx.fillStyle = "#8a92a0";
-    if (spasi) ctx.letterSpacing = "2px";
-    ctx.fillText(tgl.format(waktu) + "  ·  " + C.JUDUL, W / 2, y - lh + 18 + kecil + 6);
+    if (baris.length) {
+      ctx.font = `600 ${tb}px ${FONT}`; if (spasi) ctx.letterSpacing = Math.round(tb * .14) + "px";
+      baris.forEach(bs => { ctx.fillText(bs, W / 2, y + tb); y += lh; });
+      y += 14;
+    }
+    if (spasi) ctx.letterSpacing = "1px";
+    if (logoSiap) gambarLogo(ctx, W / 2, y, hl, "tengah");
+    else {
+      ctx.font = `800 ${kecil + 6}px ${FONT}`; const wm = ctx.measureText(merekProdi()).width, u = 44;
+      const x0 = (W - (u + 14 + wm)) / 2;
+      lencanaTI(ctx, x0, y + (hl - u) / 2, u);
+      ctx.textAlign = "start"; ctx.fillStyle = "#0b2f73"; ctx.fillText(merekProdi(), x0 + u + 14, y + hl / 2 + 10);
+      ctx.textAlign = "center";
+    }
+    y += hl + 14 + kecil;
+    ctx.fillStyle = "#8a92a0"; ctx.font = `600 ${kecil}px ${FONT}`;
+    ctx.fillText(tgl.format(waktu) + (C.PROMOSI ? "  ·  " + C.PROMOSI : ""), W / 2, y);
     ctx.textAlign = "start"; if (spasi) ctx.letterSpacing = "0px";
     return cv;
   }
@@ -940,6 +993,7 @@
       setState("hitung"); kabari();
       if (opsi.frame === "polaroid" && document.fonts) { try { await document.fonts.load(`700 80px Caveat`); } catch (e) {} }
       if (opsi.frame === "rute" && ADA_RUTE) await SpotRute.siap();
+      await Promise.race([logoMuat, tunggu(1500)]);
       for (let n = C.HITUNG_MUNDUR; n >= 1; n--) {
         $("sfHitung").innerHTML = `<span>${n}</span>`;
         await tunggu(1000);
@@ -1058,7 +1112,7 @@
         const daftar = (window.JadwalTV && JadwalTV.ringkasan) ? JadwalTV.ringkasan() : [];
         $("sfNext").textContent = daftar.length ? "Berikutnya " + daftar[idxNext++ % daftar.length] : "";
       }
-      if (opsi.frame === "cctv" || opsi.frame === "pita") gambarPreviewBingkai();
+      if (opsi.frame === "pita") gambarPreviewBingkai();
     }
     const n = Object.keys(antrean).length, ba = $("sfAntre");
     ba.classList.toggle("on", n > 0 && state !== "idle");
