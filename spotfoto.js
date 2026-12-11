@@ -337,17 +337,30 @@
   /* ---------------------------------------------------------------
      PERINTAH DARI HP (perintah/<uid>)
      --------------------------------------------------------------- */
-  const dilihat = {};
-  let perintahAwal = true;
-  function terimaSemuaPerintah(semua) {
-    Object.entries(semua || {}).forEach(([uid, m]) => {
-      if (!m || !m.t) return;
-      if (perintahAwal) { dilihat[uid] = m.t; return; }      // abaikan perintah lama
-      if (dilihat[uid] && m.t <= dilihat[uid]) return;
+  // TV hanya menerima perintah yang baru atau berubah (bukan seluruh daftar),
+  // lalu menghapusnya setelah diproses agar data di Firebase tidak menumpuk.
+  // Penghapusan bersyarat: bila HP sudah menulis perintah berikutnya, perintah itu tidak ikut terhapus.
+  let dilihat = {};
+  function prosesPerintah(uid, m) {
+    if (!m || !m.t) return;
+    if (!(dilihat[uid] && m.t <= dilihat[uid])) {
+      if (Object.keys(dilihat).length > 500) dilihat = {};
       dilihat[uid] = m.t;
-      terimaPerintah(uid, m);
+      try { terimaPerintah(uid, m); } catch (e) { console.error("Spot Foto: perintah gagal diproses", e); }
+    }
+    const t = m.t;
+    T.hapusJika(`perintah/${uid}`, v => v.t === t);
+  }
+  async function mulaiDengarPerintah() {
+    // Perintah yang tertinggal sebelum TV menyala diabaikan lalu dibersihkan.
+    let lama = {};
+    try { lama = (await T.sekali("perintah")) || {}; } catch (e) {}
+    Object.entries(lama).forEach(([uid, m]) => {
+      if (m && m.t) dilihat[uid] = m.t;
+      const t = m && m.t;
+      T.hapusJika(`perintah/${uid}`, v => v.t === t);
     });
-    perintahAwal = false;
+    T.dengarAnak("perintah", prosesPerintah);
   }
 
   function terimaPerintah(uid, m) {
@@ -980,14 +993,17 @@
       level: opsi.frame === "rute" ? SpotRute.level(opsi.mk || 1, C.AMBANG_LEVEL) + 1 : undefined });
     if ((strip || opsi.frame === "polaroid") && opsi.teks) catat("teks", { teks: opsi.teks });
 
-    // 1) Pratinjau langsung dikirim ke HP (sekali), link unduh menyusul.
+    // 1) Berkas utuh (foto + stiker) ditulis di jalur terpisah yang dibaca HP sekali saja.
+    //    Jalur hasil hanya berisi data kecil (status, link, pratinjau) yang bisa berubah.
     const id = "h" + String(++nHasil).padStart(3, "0");
     const pakaiDrive = !!C.APPS_SCRIPT;
+    const isiBerkas = blob ? (pakaiDrive ? null : sedang) : sedang;   // video hanya lewat Firebase bila tanpa Drive
+    if (isiBerkas || stiker) await T.set(`sesi/${sid}/berkas/${id}`, { berkas: isiBerkas, stiker });
     await T.set(`sesi/${sid}/hasil/${id}`, {
       jenis: blob ? "video" : "foto", format: labelFormat, pratinjau, nama, mime, h264,
-      status: pakaiDrive ? "mengunggah" : "siap", unduh: pakaiDrive ? null : sedang,
-      berkas: blob ? null : sedang,   // foto utuh untuk HP: bisa langsung disimpan ke galeri tanpa menunggu Drive
-      stiker, stikerNama,             // tema Rute MK: PNG transparan 9:16
+      status: pakaiDrive ? "mengunggah" : "siap",
+      punyaBerkas: !!isiBerkas,
+      stikerNama: stiker ? stikerNama : null,
       t: T.WAKTU
     });
 
@@ -1005,7 +1021,12 @@
       catch (e) {
         console.error("Spot Foto: unggah gagal", e);
         catat("galat", { judul: "unggah", pesan: String(e && e.message || e) });
-        ubah = { status: "siap", unduh: sedang, catatan: "drive-gagal" };
+        ubah = { status: "siap", catatan: "drive-gagal" };
+        // Video belum dikirim lewat Firebase: kirim sekarang sebagai cadangan.
+        if (!isiBerkas && (sesi === sid || Date.now() - lastAct < C.HAPUS_SESI_DETIK * 1000)) {
+          await T.update(`sesi/${sid}/berkas/${id}`, { berkas: sedang });
+          ubah.punyaBerkas = true;
+        }
       }
       if (sesi === sid || Date.now() - lastAct < C.HAPUS_SESI_DETIK * 1000) T.update(`sesi/${sid}/hasil/${id}`, ubah);
       // Stiker juga disimpan ke Drive, sama seperti yang diterima HP.
@@ -1065,7 +1086,7 @@
       T.saatPutus("layar", { state: "mati", t: T.WAKTU });
       tulisLayar(true);
     });
-    T.dengar("perintah", terimaSemuaPerintah);
+    mulaiDengarPerintah();
     T.dengar("antrean", a => { antrean = a || {}; urusAntrean(); tulisLayar(); });
     muatPengaturan();
     setInterval(muatPengaturan, 5 * 60 * 1000);

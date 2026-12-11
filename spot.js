@@ -1,6 +1,7 @@
 /* =====================================================================
    SPOT FOTO – halaman HP (spot.html)
-   Membaca: layar (publik), antrean (publik), sesi/<sid> (hanya pemilik).
+   Membaca: layar (publik), antrean (publik), sesi/<sid> (hanya pemilik):
+            info dan hasil didengarkan terus; berkas/<id> dibaca sekali per foto.
    Menulis: perintah/<uid> dan antrean/<uid> milik sendiri.
    ===================================================================== */
 (function () {
@@ -154,8 +155,28 @@
 
   function onHasil(h) {
     if (!h) return;
-    Object.entries(h).forEach(([k, v]) => { hasilSesi[k] = Object.assign(hasilSesi[k] || {}, v); });
+    const sid = sesiSaya;
+    Object.entries(h).forEach(([k, v]) => {
+      const x = hasilSesi[k] = Object.assign(hasilSesi[k] || {}, v);
+      if ((v.punyaBerkas || v.stikerNama) && !x._minta) { x._minta = true; ambilBerkas(sid, k, x, 0); }
+    });
     if (layar === "hasil" || (info && info.state === "hasil")) tampilHasil();
+  }
+
+  // Foto utuh dan stiker diambil SEKALI per foto dari sesi/<sid>/berkas/<id>.
+  // Perubahan status/link berikutnya tidak membuat foto besar ikut terunduh lagi.
+  function ambilBerkas(sid, k, h, coba) {
+    T.sekali(`sesi/${sid}/berkas/${k}`).then(b => {
+      if (!b || (h.punyaBerkas && !b.berkas)) {
+        if (coba < 4) setTimeout(() => ambilBerkas(sid, k, h, coba + 1), 600 * (coba + 1));
+        else h._minta = false;
+        return;
+      }
+      if (b.berkas) h.berkas = b.berkas;
+      if (b.stiker) h.stiker = b.stiker;
+      if (sesiSaya === sid) { if (layar === "hasil" || (info && info.state === "hasil")) tampilHasil(); }
+      else if (layar === "selesai") isiGaleri();   // sesi sudah selesai sebelum berkas tiba
+    }).catch(() => { if (coba < 4) setTimeout(() => ambilBerkas(sid, k, h, coba + 1), 800); });
   }
 
   function tampilHasil() {
@@ -258,19 +279,27 @@
     if (!sesiSaya) return;
     lepasSesi.forEach(f => f()); lepasSesi = [];
     sesiUsai.add(sesiSaya);
-    Object.keys(hasilSesi).sort().reverse().forEach(k => {
-      const h = hasilSesi[k];
-      if (h.stiker) galeri.unshift({ jenis: "stiker", format: "stiker", nama: h.stikerNama || "stiker.png", berkas: h.stiker, pratinjau: h.stiker });
-      galeri.unshift(h);
-    });
+    galeri = Object.keys(hasilSesi).sort().map(k => hasilSesi[k]).concat(galeri);
     sesiSaya = null; info = null; hasilSesi = {}; batas = 0; ingin = false;
-    const [j, t] = ALASAN[alasan] || ALASAN.pengguna;
+    alasanSelesai = alasan;
+    isiGaleri();
+    ke("selesai");
+  }
+
+  // Galeri akhir. Stiker tampil sebagai item sendiri tepat sesudah fotonya.
+  let alasanSelesai = "pengguna";
+  function isiGaleri() {
+    const [j, t] = ALASAN[alasanSelesai] || ALASAN.pengguna;
     $("selesaiJudul").textContent = j;
-    const siap = galeri.filter(g => g.unduh || g.berkas);
+    const semua = [];
+    galeri.forEach(h => {
+      semua.push(h);
+      if (h.stiker) semua.push({ jenis: "stiker", format: "stiker", nama: h.stikerNama || "stiker.png", berkas: h.stiker, pratinjau: h.stiker });
+    });
+    const siap = semua.filter(g => g.unduh || g.berkas);
     $("selesaiTeks").textContent = siap.length ? (t ? t + " " : "") + "Fotomu:" : (t || "Pindai QR lagi kapan saja untuk berfoto.");
     $("galeri").innerHTML = siap.map(g => `<a href="${hrefUnduh(g)}" download="${g.nama}"${sumberBerkas(g) ? "" : ' target="_blank" rel="noopener"'}><img src="${g.pratinjau}" alt="${g.jenis === "video" ? "Boomerang" : "Foto"} ${g.nama}"><b>${g.jenis === "video" ? "🔁 Boomerang" : String(g.format || "").startsWith("strip") ? "🎞️ Strip" : g.jenis === "stiker" ? "Stiker" : ((P.format.find(f => f.id === g.format) || {}).nama || "")}</b></a>`).join("");
     $("catatanHapus").hidden = !siap.some(g => g.lihat);
-    ke("selesai");
   }
 
   /* ---------------- Pilihan gaya ---------------- */

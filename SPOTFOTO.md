@@ -90,6 +90,12 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 - HP yang datang saat layar dipakai mendapat **nomor antrean** dan otomatis mendapat giliran. HP yang dipanggil punya 15 detik untuk merespons; jika tidak, giliran pindah ke berikutnya. Menutup halaman otomatis keluar dari antrean.
 - TV mengirim **detak** setiap 5 detik. Jika TV mati atau putus koneksi, HP menampilkan "Layar terputus" (langsung bila Firebase mendeteksi putus, paling lambat 15 detik).
 
+## Data di Firebase tetap kecil
+
+- **Perintah HP** (`perintah/<uid>`) dihapus TV begitu selesai diproses. TV hanya menerima perintah yang baru atau berubah, tidak membaca ulang seluruh daftar. Penghapusan memakai transaksi: perintah yang baru dikirim HP tidak ikut terhapus. Aturan Firebase mengizinkan akun TV **menghapus** (bukan menulis) perintah.
+- **Foto utuh dan stiker** disimpan di `sesi/<sid>/berkas/<id>` dan dibaca HP **sekali** per foto. `sesi/<sid>/hasil/<id>` hanya berisi data kecil (nama, status, link Drive, pratinjau), jadi perubahan status tidak ikut membawa foto besar.
+- Perawatan harian Apps Script (`rawatSpotFoto`, pukul 02.00) juga membersihkan sisa perintah dan antrean yang lebih tua dari 1 jam, sebagai pengaman bila TV mati di tengah sesi. Hasilnya tercatat di lembar Log (jenis `perawatan`).
+
 ## Ukuran hasil
 
 | Ukuran | Hasil | Keterangan |

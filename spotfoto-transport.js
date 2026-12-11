@@ -6,9 +6,13 @@
      layar              publik   status layar: idle / sibuk / jeda / nonaktif / mati,
                                  pemilik sesi (uid), undangan antrean, detak
      antrean/<uid>      publik   HP yang menunggu giliran (ditulis HP sendiri)
-     perintah/<uid>     TV saja  perintah dari HP (ditulis HP sendiri, dibaca TV)
+     perintah/<uid>     TV saja  perintah dari HP (ditulis HP sendiri, dibaca lalu
+                                 dihapus TV setelah diproses)
      sesi/<sid>         pemilik  info sesi dan hasil foto, hanya bisa dibaca
-                                 pemilik sesi (aturan Firebase)
+                                 pemilik sesi (aturan Firebase):
+                                   info         status sesi
+                                   hasil/<id>   data kecil: nama, status, link, pratinjau
+                                   berkas/<id>  foto utuh + stiker, dibaca HP sekali saja
      unggah/<sid>       TV saja  token unggah yang diperiksa Apps Script
 
    Mode:
@@ -119,6 +123,20 @@
         setTimeout(() => { if (!pendengar.has(e)) return; const v = ambil(baca(), p); e.akhir = JSON.stringify(v ?? null); cb(v ?? null); }, 0);
         return () => pendengar.delete(e);
       },
+      // Hanya anak yang baru/berubah yang dikirim ke cb(kunci, nilai), seperti child_added/changed.
+      dengarAnak(p, cb) {
+        let lama = {};
+        const e = { path: p, akhir: undefined, cb(v) {
+          const baru = {};
+          Object.entries(v || {}).forEach(([k, x]) => { baru[k] = JSON.stringify(x); if (baru[k] !== lama[k]) cb(k, x); });
+          lama = baru;
+        } };
+        pendengar.add(e);
+        setTimeout(() => { if (!pendengar.has(e)) return; const v = ambil(baca(), p); e.akhir = JSON.stringify(v ?? null); e.cb(v ?? null); }, 0);
+        return () => pendengar.delete(e);
+      },
+      // Hapus hanya bila isi saat ini masih memenuhi syarat (setara transaksi Firebase).
+      hapusJika: (p, syarat) => { let ok = false; return ubah(db => { const v = ambil(db, p); if (v != null && syarat(v)) { ok = true; pasang(db, p, null); } }).then(() => ok); },
       saatPutus: (p, v) => { putus.push([p, v]); return Promise.resolve(); },
       batalPutus: p => { for (let i = putus.length - 1; i >= 0; i--) if (putus[i][0] === p) putus.splice(i, 1); return Promise.resolve(); },
       saatTersambung: cb => { setTimeout(() => cb(true), 0); }
@@ -161,6 +179,14 @@
         const h = r.on("value", s => cb(s.val()), e => { console.warn("Spot Foto: tidak bisa membaca " + p, e && e.code); if (galat) galat(e); });
         return () => r.off("value", h);
       },
+      dengarAnak(p, cb, galat) {
+        const r = ref(p), f = s => cb(s.key, s.val());
+        const lapor = e => { console.warn("Spot Foto: tidak bisa membaca " + p, e && e.code); if (galat) galat(e); };
+        r.on("child_added", f, lapor); r.on("child_changed", f, lapor);
+        return () => { r.off("child_added", f); r.off("child_changed", f); };
+      },
+      hapusJika: (p, syarat) => ref(p).transaction(v => (v != null && syarat(v) ? null : undefined), null, false)
+        .then(h => h.committed).catch(() => false),
       saatPutus: (p, v) => ref(p).onDisconnect().set(v),
       batalPutus: p => ref(p).onDisconnect().cancel(),
       saatTersambung(cb) { db.ref(".info/connected").on("value", s => cb(!!s.val())); }
