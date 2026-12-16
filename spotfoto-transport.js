@@ -108,7 +108,18 @@
       mode: "lokal", WAKTU,
       masuk: () => Promise.resolve(uid),
       uid: () => uid,
-      set: (p, v) => ubah(db => pasang(db, p, v)),
+      set: (p, v) => {
+        // Meniru aturan Firebase untuk perintah HP, supaya mode uji lokal menolak hal yang sama.
+        if (/^perintah\/[^/]+$/.test(p) && v != null) {
+          const salah = Object.entries(v).find(([k, x]) => k === "t" ? typeof x !== "number" :
+            typeof x !== "string" || x.length > (k === "teks" ? 40 : k === "tipe" ? 10 : 20));
+          if (salah || typeof v.tipe !== "string" || typeof v.t !== "number") {
+            console.warn("Spot Foto (lokal): perintah ditolak seperti di Firebase:", salah ? salah[0] : "tipe/t");
+            return Promise.reject(Object.assign(new Error("PERMISSION_DENIED"), { code: "PERMISSION_DENIED" }));
+          }
+        }
+        return ubah(db => pasang(db, p, v));
+      },
       update: (p, o) => ubah(db => Object.keys(o).forEach(k => pasang(db, p + "/" + k, o[k]))),
       hapus: p => ubah(db => pasang(db, p, null)),
       sekali: p => Promise.resolve(ambil(baca(), p) ?? null),

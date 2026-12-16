@@ -21,8 +21,8 @@
   const sesiUsai = new Set();   // sesi yang sudah berakhir, jangan dipasang lagi
   let layar = "hubung", batas = 0, terakhirKode = "";
   let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4" };
-  // Kirim hanya pilihan yang dibaca TV. Data tema Rute MK (opsi.rute, berupa objek) ikut
-  // datang dari TV; bila ikut dikirim balik, aturan Firebase menolak seluruh perintah.
+  // Kirim hanya pilihan yang dibaca TV, semuanya teks pendek (aturan Firebase menolak
+  // perintah yang berisi objek atau teks panjang).
   const opsiKirim = () => ({ frame: opsi.frame, filter: opsi.filter, format: opsi.format,
     mode: opsi.mode, jumlah: String(opsi.jumlah || "4"), teks: opsi.teks || "" });
   let fitur = { teks: true, boomerang: !!C.BOOMERANG };

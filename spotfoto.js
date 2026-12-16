@@ -59,10 +59,29 @@
   const PILIHAN = SpotTransport.PILIHAN;
   const T = SpotTransport.buat({ lokasi: C.LOKASI, firebase: C.FIREBASE });
 
+  /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
+     dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
+  const tandaStatus = document.createElement("div");
+  tandaStatus.setAttribute("role", "status");
+  tandaStatus.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:99999;max-width:60vw;padding:10px 16px;border-radius:12px;" +
+    "font:600 18px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:none";
+  document.body.appendChild(tandaStatus);
+  let tandaTimer = null, adaGalat = false;
+  function lapor(teks, jenis) {
+    clearTimeout(tandaTimer);
+    adaGalat = jenis === "galat";
+    tandaStatus.textContent = "📷 " + teks;
+    tandaStatus.style.background = jenis === "galat" ? "#b3261e" : jenis === "tunggu" ? "#8a5a00" : "#1e7d3c";
+    tandaStatus.style.display = "block";
+    if (jenis === "ok") tandaTimer = setTimeout(() => { tandaStatus.style.display = "none"; }, 15000);
+    (jenis === "galat" ? console.error : console.log)("Spot Foto: " + teks);
+  }
+  const kodeGalat = e => (e && (e.code || e.message) ? String(e.code || e.message).replace(/^auth\//, "") : "tidak diketahui");
+
   let loginTv = null;
   try { loginTv = JSON.parse(localStorage.getItem("spotfoto-tv-login") || "null"); } catch (e) {}
   if (T.mode === "firebase" && !(loginTv && loginTv.email)) {
-    console.warn("Spot Foto: login layar TV belum disimpan. Buka cek-perangkat.html di TV box untuk menyimpannya.");
+    lapor("Spot Foto nonaktif: login layar belum tersimpan di browser ini. Buka cek-perangkat.html di perangkat ini lalu isi login TV.", "galat");
     return;
   }
 
@@ -279,14 +298,18 @@
     if (!paksa && s === layarTerakhir) return;
     layarTerakhir = s;
     l.detak = T.WAKTU;
-    T.set("layar", l);
+    Promise.resolve(T.set("layar", l)).then(() => { if (adaGalat && terhubung) lapor("Spot Foto aktif · Lorong " + C.LOKASI, "ok"); })
+      .catch(e => lapor("Spot Foto ditolak Firebase (" + kodeGalat(e) + "). Periksa email akun TV di aturan Firebase.", "galat"));
   }
 
   // Info sesi: hanya bisa dibaca pemilik sesi.
   function kabari(tambahan) {
     if (!sesi) return;
+    // Data tema Rute MK (objek) tidak dikirim ke HP: bila HP mengirimnya balik,
+    // aturan Firebase menolak seluruh perintah dan pilihan bingkai tidak berubah.
+    const { rute, ...opsiHP } = opsi;
     T.set(`sesi/${sesi}/info`, Object.assign({
-      state, sisa: sisaDetik(), opsi, pesan,
+      state, sisa: sisaDetik(), opsi: opsiHP, pesan,
       strip: stripKe ? { ke: stripKe, dari: Number(opsi.jumlah) } : null,
       fitur: { teks: !!C.TEKS_AKTIF, boomerang: !!C.BOOMERANG }, t: T.WAKTU
     }, tambahan || {}));
@@ -1114,7 +1137,10 @@
     if (jedaTadi && !jeda) { tulisLayar(); urusAntrean(); }
     jedaTadi = jeda;
     if (state === "idle" && undang) urusAntrean();
-    if (Date.now() >= detakAt) { detakAt = Date.now() + 5000; T.update("layar", { detak: T.WAKTU }); }
+    if (Date.now() >= detakAt) {
+      detakAt = Date.now() + 5000;
+      Promise.resolve(T.update("layar", { detak: T.WAKTU })).catch(e => lapor("Spot Foto ditolak Firebase (" + kodeGalat(e) + ")", "galat"));
+    }
   }, 250);
 
   document.addEventListener("keydown", e => { if (e.key === "Escape" && state !== "idle") selesai("admin"); });
@@ -1122,12 +1148,17 @@
   /* ---------------------------------------------------------------
      MULAI
      --------------------------------------------------------------- */
+  lapor("Spot Foto: menghubungkan ke Firebase…", "tunggu");
+  let pernahTersambung = false;
+  setTimeout(() => { if (!pernahTersambung) lapor("Spot Foto belum tersambung ke Firebase setelah 20 detik. Periksa internet perangkat ini.", "galat"); }, 20000);
   T.masuk(T.mode === "firebase" ? loginTv : null).then(() => {
     // Bersihkan sisa sesi lama (misalnya setelah TV mati mendadak).
     T.hapus("sesi"); T.hapus("unggah");
     T.saatTersambung(on => {
       terhubung = on;
-      if (!on) return;
+      if (!on) { if (pernahTersambung) lapor("Spot Foto terputus dari internet, mencoba menyambung lagi…", "tunggu"); return; }
+      pernahTersambung = true;
+      lapor("Spot Foto aktif · Lorong " + C.LOKASI + (T.mode === "firebase" ? "" : " (mode uji lokal)"), "ok");
       T.saatPutus("layar", { state: "mati", t: T.WAKTU });
       tulisLayar(true);
     });
@@ -1136,7 +1167,7 @@
     muatPengaturan();
     setInterval(muatPengaturan, 5 * 60 * 1000);
     setInterval(kirimLog, 2 * 60 * 1000);
-  }).catch(e => console.error("Spot Foto: gagal masuk ke Firebase", e));
+  }).catch(e => { pernahTersambung = true; lapor("Spot Foto gagal login ke Firebase (" + kodeGalat(e) + "). Periksa email/kata sandi TV di cek-perangkat.html.", "galat"); });
 
   window.SpotFoto = { sibuk: () => state !== "idle", status: () => state, akhiri: () => selesai("admin") };
 })();
