@@ -69,7 +69,7 @@
   /* ---------- empat tema ---------- */
   const TEMA = [
     { nama: "SKS Run", judul: ["academic", "marathon."], kutip: "Bukan soal siapa yang tercepat, tapi siapa yang berhasil tamat.", rute: "toga",
-      stat: r => [["Distance", ACAK(r, 18, 144, 2) + " SKS"], ["Survival Rate", "99%"], ["Duration", String(ACAK(r, 35, 70, 5) / 10).replace(".", ",") + " Tahun"]] },
+      stat: r => [["Distance", "144 SKS"], ["Survival Rate", "99%"], ["Duration", String(ACAK(r, 35, 50, 5) / 10).replace(".", ",") + " Tahun"]] },
     { nama: "Kopi Run", judul: ["midnight", "athlete."], kutip: "Tidur hanyalah mata kuliah pilihan.", rute: "kopi",
       stat: r => [["Coffee Intake", ACAK(r, 3, 9) + " Cups"], ["Sleep Time", ACAK(r, 12, 59) + "m"], ["Brain Battery", ACAK(r, 1, 15) + "%"]] },
     { nama: "Debug Run", judul: ["debugging", "marathon."], kutip: "Fix one bug, unlock 37 new adventures.", rute: "kode",

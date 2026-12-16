@@ -3,7 +3,7 @@
    - Font Google dan gambar wallpaper: pakai salinan tersimpan dulu.
    - Data jadwal (script.google.com) tidak disentuh; halaman menyimpannya sendiri di localStorage.
    Naikkan nomor versi CACHE bila ingin memaksa pembaruan. */
-const CACHE = "jadwal-tv-v17";
+const CACHE = "jadwal-tv-v19";
 const SHELL = ["./", "./index.html", "./spotfoto.js", "./spotfoto-transport.js", "./spotfoto-config.js", "./manifest.json", "./ikon-192.png", "./ikon-512.png",
   "./spotfoto-rute.js", "./logo-prodi.png", "./fonts/barlow.css", "./fonts/Barlow-Medium.woff2", "./fonts/Barlow-SemiBold.woff2", "./fonts/Barlow-Bold.woff2",
   "./fonts/BarlowSemiCondensed-SemiBold.woff2", "./fonts/BarlowSemiCondensed-Bold.woff2", "./fonts/BarlowSemiCondensed-ExtraBold.woff2",
@@ -26,7 +26,9 @@ self.addEventListener("fetch", e => {
 
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(e.request)
+      // no-cache: selalu tanyakan ke server apakah berkas berubah (balasan 304 kecil bila sama),
+      // supaya berkas baru dari GitHub langsung terpakai saat halaman dimuat ulang.
+      fetch(e.request, { cache: "no-cache" })
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })
         .catch(() => caches.match(e.request).then(r => r || caches.match("./index.html")))
     );

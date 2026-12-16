@@ -61,6 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
+  const VERSI = "2026-12-16";   // tampil di penanda status, untuk memastikan TV memakai berkas terbaru
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
   tandaStatus.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:99999;max-width:60vw;padding:10px 16px;border-radius:12px;" +
@@ -359,31 +360,25 @@
   /* ---------------------------------------------------------------
      PERINTAH DARI HP (perintah/<uid>)
      --------------------------------------------------------------- */
-  // TV hanya menerima perintah yang baru atau berubah (bukan seluruh daftar),
-  // lalu menghapusnya setelah diproses agar data di Firebase tidak menumpuk.
-  // Penghapusan bersyarat: bila HP sudah menulis perintah berikutnya, perintah itu tidak ikut terhapus.
-  let dilihat = {};
-  function prosesPerintah(uid, m) {
-    if (!m || !m.t) return;
-    if (!(dilihat[uid] && m.t <= dilihat[uid])) {
-      if (Object.keys(dilihat).length > 500) dilihat = {};
+  // TV mendengarkan seluruh daftar perintah (cara yang sudah teruji di Firebase) dan hanya
+  // memproses perintah yang lebih baru dari yang terakhir dilihat per HP.
+  // Agar daftar tetap kecil: perintah lama dihapus saat TV menyala, perintah pemilik sesi
+  // dihapus saat sesinya selesai, dan sisanya dibersihkan perawatan harian Apps Script.
+  let dilihat = {}, perintahAwal = true;
+  function terimaSemuaPerintah(semua) {
+    semua = semua || {};
+    if (perintahAwal) {
+      perintahAwal = false;
+      Object.entries(semua).forEach(([uid, m]) => { if (m && m.t) dilihat[uid] = m.t; T.hapus(`perintah/${uid}`); });
+      return;
+    }
+    Object.entries(semua).forEach(([uid, m]) => {
+      if (!m || !m.t || (dilihat[uid] && m.t <= dilihat[uid])) return;
       dilihat[uid] = m.t;
       try { terimaPerintah(uid, m); } catch (e) { console.error("Spot Foto: perintah gagal diproses", e); }
-    }
-    const t = m.t;
-    T.hapusJika(`perintah/${uid}`, v => v.t === t);
-  }
-  async function mulaiDengarPerintah() {
-    // Perintah yang tertinggal sebelum TV menyala diabaikan lalu dibersihkan.
-    let lama = {};
-    try { lama = (await T.sekali("perintah")) || {}; } catch (e) {}
-    Object.entries(lama).forEach(([uid, m]) => {
-      if (m && m.t) dilihat[uid] = m.t;
-      const t = m && m.t;
-      T.hapusJika(`perintah/${uid}`, v => v.t === t);
     });
-    T.dengarAnak("perintah", prosesPerintah);
   }
+  function mulaiDengarPerintah() { T.dengar("perintah", terimaSemuaPerintah); }
 
   function terimaPerintah(uid, m) {
     if (m.tipe === "halo") {
@@ -511,6 +506,7 @@
       catat("sesi_selesai", { alasan, foto: nFoto, detik: Math.round((Date.now() - mulaiSesiAt) / 1000) });
       // Hapus data sesi dan token unggah setelah HP sempat menerima semuanya.
       setTimeout(() => { T.hapus(`sesi/${lama}`); T.hapus(`unggah/${lama}`); }, C.HAPUS_SESI_DETIK * 1000);
+      if (owner) T.hapus(`perintah/${owner}`);   // perintah pemilik sesi tidak diperlukan lagi
     }
     matikanKamera(); lepasVideo();
     $("sfThumbs").innerHTML = ""; stripKe = 0;
@@ -1158,7 +1154,7 @@
       terhubung = on;
       if (!on) { if (pernahTersambung) lapor("Spot Foto terputus dari internet, mencoba menyambung lagi…", "tunggu"); return; }
       pernahTersambung = true;
-      lapor("Spot Foto aktif · Lorong " + C.LOKASI + (T.mode === "firebase" ? "" : " (mode uji lokal)"), "ok");
+      lapor("Spot Foto aktif · Lorong " + C.LOKASI + " · versi " + VERSI + (T.mode === "firebase" ? "" : " (mode uji lokal)"), "ok");
       T.saatPutus("layar", { state: "mati", t: T.WAKTU });
       tulisLayar(true);
     });

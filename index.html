@@ -765,9 +765,14 @@ function sidik(teks){ let h = 5381; for (let i = 0; i < teks.length; i++) h = ((
 async function cekAplikasi(){
   if (!/^https?:$/.test(location.protocol) || /claude\.(ai|site)$/.test(location.hostname)) return;
   try {
-    const r = await fetch(location.origin + location.pathname + "?_cek=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) return;
-    const h = sidik(await r.text());
+    // Sidik gabungan halaman + berkas Spot Foto: perubahan di salah satunya memicu muat ulang.
+    const dasar = location.origin + location.pathname.replace(/[^/]*$/, "");
+    const berkas = [location.pathname.replace(/^.*\//, "") || "index.html",
+      "spotfoto.js", "spotfoto-transport.js", "spotfoto-rute.js", "spotfoto-config.js"];
+    const isi = await Promise.all(berkas.map(b => fetch(dasar + b + "?_cek=" + Date.now(), { cache: "no-store" })
+      .then(r => r.ok ? r.text() : "").catch(() => "")));
+    if (!isi[0]) return;
+    const h = sidik(isi.join("\n"));
     if (sidikAplikasi === null) sidikAplikasi = h;
     else if (h !== sidikAplikasi && !sibukFoto()) location.reload(); // tunda bila sesi foto berjalan
   } catch (e) {}
