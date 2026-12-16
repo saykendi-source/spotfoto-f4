@@ -31,7 +31,6 @@
     filter: [
       { id: "normal", nama: "Normal", css: "none" },
       { id: "hangat", nama: "Hangat", css: "sepia(.28) saturate(1.25) contrast(1.05) brightness(1.04)" },
-      { id: "film",   nama: "Film",   css: "contrast(1.18) saturate(.82) sepia(.12) brightness(1.02)" },
       { id: "hitam",  nama: "Hitam putih", css: "grayscale(1) contrast(1.22) brightness(1.04)" }
     ],
     frame: [
@@ -43,8 +42,9 @@
     // foto = ukuran bagian foto (diberi bingkai); kartu = posisi foto di poster Story
     format: [
       { id: "feed",       nama: "Feed 4:5",        w: 1080, h: 1350, foto: [1080, 1350] },
-      { id: "story",      nama: "Story 9:16",      w: 1080, h: 1920, foto: [1080, 1920], khusus: "rute" },   // hanya untuk bingkai Rute MK
-      { id: "lebar",      nama: "Lebar 16:9",      w: 1600, h: 900,  foto: [1600, 900] }
+      { id: "story",      nama: "Story 9:16",      w: 1080, h: 1920, foto: [1080, 1920], khusus: "rute" }    // hanya untuk bingkai Rute MK
+      // Lebar 16:9 dihapus agar pilihan lebih ringkas. Untuk mengaktifkan lagi tambahkan:
+      // { id: "lebar", nama: "Lebar 16:9", w: 1600, h: 900, foto: [1600, 900] }
     ],
     mode: [
       { id: "foto",      nama: "Foto" },
@@ -53,7 +53,6 @@
     ],
     // Strip foto beruntun, hasil 1080x1920. foto = ukuran tiap foto di dalam strip.
     strip: {
-      "3": { nama: "3 foto", sisi: 80,  atas: 70, jarak: 24, foto: [920, 518] },   // 16:9, sama dengan kamera
       "4": { nama: "4 foto", sisi: 110, atas: 80, jarak: 24, foto: [860, 376] }    // sekitar 2,3:1
     },
     MAKS_TEKS: 40

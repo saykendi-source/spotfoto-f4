@@ -106,9 +106,12 @@ Bingkai Polaroid, Pita lorong, dan Strip memakai `logo-prodi.png` (PNG transpara
 |---|---|---|
 | Feed 4:5 | 1080 × 1350 | Bagian tengah kamera; cocok untuk 1–2 orang |
 | Story 9:16 | 1080 × 1920 | Hanya untuk bingkai Rute MK; bagian tengah kamera |
-| Lebar 16:9 | 1600 × 900 | Seluruh gambar kamera |
 
 Di layar TV, area di luar foto diredupkan; label dan info kelas berikutnya dipindah ke sisi kiri/kanan agar area foto bersih.
+
+## Pilihan di HP (diringkas)
+
+Urutan di layar kamera: **Mode** (Foto/Strip) → **Bingkai** (Pita lorong, Rute MK, Polaroid, Tanpa bingkai) → **Ukuran** (hanya muncul untuk Rute MK: Feed 4:5 atau Story 9:16) → **Tulisan** (Polaroid dan Strip) → **Filter** (Normal, Hangat, Hitam putih). Bingkai selain Rute MK selalu Feed 4:5. Strip selalu 4 foto. Lebar 16:9, filter Film, dan Strip 3 foto bisa diaktifkan lagi di `spotfoto-transport.js` (daftar `PILIHAN`).
 
 ## Bingkai Rute MK
 
@@ -130,7 +133,7 @@ Dipilih dari menu **Bingkai** di HP seperti bingkai lain (tidak ada layar isian)
 
 ## Mode Strip (foto beruntun)
 
-Di HP pilih **🎞️ Strip**, lalu **3 foto** atau **4 foto**. TV menghitung mundur sebelum setiap foto ("Foto 2 dari 4"), sehingga ada waktu ganti gaya. Foto yang sudah diambil muncul sebagai thumbnail di pojok layar. Hasilnya satu gambar **1080 × 1920 (9:16)** bergaya kertas photobooth, dengan tulisan sendiri (huruf besar berjarak, maksimal 2 baris dan 40 karakter) serta tanggal di bagian bawah.
+Di HP pilih **🎞️ Strip** (selalu 4 foto). TV menghitung mundur sebelum setiap foto ("Foto 2 dari 4"), sehingga ada waktu ganti gaya. Foto yang sudah diambil muncul sebagai thumbnail di pojok layar. Hasilnya satu gambar **1080 × 1920 (9:16)** bergaya kertas photobooth, dengan tulisan sendiri (huruf besar berjarak, maksimal 2 baris dan 40 karakter) serta tanggal di bagian bawah.
 
 | Jumlah | Ukuran tiap foto | Keterangan |
 |---|---|---|

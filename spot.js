@@ -343,8 +343,9 @@
     const f = P.frame.find(x => x.id === opsi.frame), strip = opsi.mode === "strip";
     if (!fitur.boomerang && opsi.mode === "boomerang") opsi.mode = "foto";
     const tBoom = document.querySelector('#pilMode [data-id="boomerang"]'); if (tBoom) tBoom.hidden = !fitur.boomerang;
-    $("grupJumlah").hidden = !strip;
-    $("grupFormat").hidden = strip;
+    // Grup hanya tampil bila ada lebih dari satu pilihan (Ukuran: hanya untuk Rute MK, Feed atau Story).
+    $("grupJumlah").hidden = !strip || Object.keys(P.strip).length < 2;
+    $("grupFormat").hidden = strip || P.format.filter(formatBoleh).length < 2;
     $("grupBingkai").hidden = strip;
     $("grupTeks").hidden = !fitur.teks || !(strip || (f && f.teks));
     $("labelTeks").textContent = strip ? "Tulisan di bawah strip" : "Tulisan di polaroid";
