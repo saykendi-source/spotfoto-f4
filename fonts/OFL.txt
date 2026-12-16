@@ -91,3 +91,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+---------------------------------------------------------------------------
+Montserrat (fonts/montserrat-*.woff2): Copyright 2011 The Montserrat Project Authors
+(https://github.com/JulietaUla/Montserrat), juga dilisensikan dengan SIL Open Font License 1.1 di atas.
