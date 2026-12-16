@@ -3,10 +3,11 @@
    - Font Google dan gambar wallpaper: pakai salinan tersimpan dulu.
    - Data jadwal (script.google.com) tidak disentuh; halaman menyimpannya sendiri di localStorage.
    Naikkan nomor versi CACHE bila ingin memaksa pembaruan. */
-const CACHE = "jadwal-tv-v13";
+const CACHE = "jadwal-tv-v14";
 const SHELL = ["./", "./index.html", "./spotfoto.js", "./spotfoto-transport.js", "./spotfoto-config.js", "./manifest.json", "./ikon-192.png", "./ikon-512.png",
   "./spotfoto-rute.js", "./logo-prodi.png", "./fonts/barlow.css", "./fonts/Barlow-Medium.woff2", "./fonts/Barlow-SemiBold.woff2", "./fonts/Barlow-Bold.woff2",
-  "./fonts/BarlowSemiCondensed-SemiBold.woff2", "./fonts/BarlowSemiCondensed-Bold.woff2", "./fonts/BarlowSemiCondensed-ExtraBold.woff2"];
+  "./fonts/BarlowSemiCondensed-SemiBold.woff2", "./fonts/BarlowSemiCondensed-Bold.woff2", "./fonts/BarlowSemiCondensed-ExtraBold.woff2",
+  "./fonts/montserrat-500.woff2", "./fonts/montserrat-600.woff2", "./fonts/montserrat-700.woff2", "./fonts/montserrat-800.woff2"];
 
 self.addEventListener("install", e => {
   // Simpan satu per satu: satu berkas yang belum diunggah tidak menggagalkan semuanya.

@@ -34,7 +34,7 @@
     UNDANGAN_DETIK: 15,        // batas waktu HP berikutnya di antrean untuk merespons
     HAPUS_SESI_DETIK: 60,      // data sesi di Firebase dihapus setelah sesi selesai
     CERMIN: true,
-    SIMPAN_CERMIN: true,
+    SIMPAN_CERMIN: false,      // false = foto disimpan tidak terbalik (tulisan di latar terbaca); layar TV tetap seperti cermin
     MUTU_JPEG: .9,
     FORMAT_AWAL: "feed",
     JUDUL: "Teknologi Informasi",
@@ -46,8 +46,6 @@
     KATA_TERLARANG: [],
     TEKS_AKTIF: true,
     BOOMERANG: false,
-    WARNA_AKSEN: "#FF7A2F",    // tema Rute MK; bisa diganti dari Sheet
-    AMBANG_LEVEL: "1,2,3,5",   // jumlah MK minimal untuk Level 1..4; bisa diganti dari Sheet
     BOOM_LEBAR: 720, BOOM_BINGKAI: 18, BOOM_JEDA_MS: 70, BOOM_PUTARAN: 4, BOOM_BITRATE: 3500000
   }, window.SPOTFOTO_CONFIG || {});
   C.LOKASI = SpotTransport.bersihLokasi(qs.get("lokasi") || C.LOKASI);
@@ -209,18 +207,16 @@
   /* ---------------------------------------------------------------
      STATE
      --------------------------------------------------------------- */
-  const OPSI_AWAL = () => ({ frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL, mode: "foto", jumlah: "4", mk: null });
+  const OPSI_AWAL = () => ({ frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL, mode: "foto", jumlah: "4", rute: null });
   const ADA_RUTE = !!window.SpotRute;
-  // Jumlah MK dari HP: "1".."6" (6 = 6+). null bila tidak sah.
-  const bacaMK = v => (/^[1-6]$/.test(String(v)) ? Number(v) : null);
   // Format khusus satu bingkai (Story 9:16 hanya untuk Rute MK) dan Lebar 16:9 tidak untuk Rute MK.
   function rapikanFormat() {
     const f = PILIHAN.format.find(x => x.id === opsi.format);
     if (!f || (f.khusus && f.khusus !== opsi.frame) || (opsi.frame === "rute" && opsi.format === "lebar")) opsi.format = "feed";
-    if (opsi.frame === "rute" && !opsi.mk) opsi.mk = 1;
+    // Tema Rute MK (dan angkanya) diacak; pratinjau TV menampilkan tema yang akan terfoto.
+    if (opsi.frame === "rute" && ADA_RUTE && !opsi.rute) opsi.rute = SpotRute.acakRute();
   }
-  const temaRute = () => ({ aksen: ADA_RUTE ? SpotRute.bacaAksen(C.WARNA_AKSEN) : C.WARNA_AKSEN, ambang: ADA_RUTE ? SpotRute.bacaAmbang(C.AMBANG_LEVEL).join(",") : C.AMBANG_LEVEL });
-  const dataRute = waktu => ({ mk: opsi.mk || 1, waktu, lokasi: "Lorong " + C.LOKASI, aksen: temaRute().aksen, ambang: temaRute().ambang });
+  const dataRute = waktu => Object.assign({ waktu }, opsi.rute || { tema: 0, seed: 1 });
   let stripKe = 0;
   let state = "idle", sesi = null, owner = null, kode = null, salah = 0, pesan = "", tokenUnggah = null;
   let opsi = OPSI_AWAL();
@@ -277,8 +273,7 @@
     const l = {
       state: statusLayar(), owner: owner || null, sesi: sesi || null, undang: undang || null,
       menunggu: Object.keys(antrean).length,
-      jeda: Date.now() < jedaPaksa ? Math.ceil((jedaPaksa - Date.now()) / 1000) : 0,
-      tema: temaRute()            // dibaca HP untuk pratinjau di layar "Berapa MK"
+      jeda: Date.now() < jedaPaksa ? Math.ceil((jedaPaksa - Date.now()) / 1000) : 0
     };
     const s = JSON.stringify(l);
     if (!paksa && s === layarTerakhir) return;
@@ -333,8 +328,6 @@
     if ("PROMOSI" in p) C.PROMOSI = String(p.PROMOSI || "");
     C.NAMA_TEMPAT = p.NAMA_TEMPAT ? String(p.NAMA_TEMPAT) : NAMA_TEMPAT_AWAL;
     if (Array.isArray(p.KATA_TERLARANG)) C.KATA_TERLARANG = KATA_DASAR.concat(p.KATA_TERLARANG);
-    if (p.WARNA_AKSEN) C.WARNA_AKSEN = String(p.WARNA_AKSEN);
-    if (p.AMBANG_LEVEL) C.AMBANG_LEVEL = String(p.AMBANG_LEVEL);
     if (!C.TEKS_AKTIF) opsi.teks = "";
     tulisLayar();
     if (sesi) { kabari(); if (state === "kamera") terapkanOpsi(); }
@@ -397,7 +390,6 @@
         sentuh();
         ["frame", "filter", "format", "mode"].forEach(k => { if (PILIHAN[k].some(x => x.id === m[k])) opsi[k] = m[k]; });
         if (PILIHAN.strip[m.jumlah]) opsi.jumlah = m.jumlah;
-        if (bacaMK(m.mk)) opsi.mk = bacaMK(m.mk);
         if (!ADA_RUTE && opsi.frame === "rute") opsi.frame = "pita";
         rapikanFormat();
         if (!C.BOOMERANG && opsi.mode === "boomerang") opsi.mode = "foto";
@@ -429,8 +421,6 @@
     sesi = sid; owner = uid; kode = buatKode(); salah = 0; pesan = ""; nHasil = 0; nFoto = 0;
     tokenUnggah = acak(16); mulaiSesiAt = Date.now();
     opsi = OPSI_AWAL();
-    // Pilihan dari layar "Berapa MK kamu hari ini?" di HP (sebelum sesi dimulai).
-    if (ADA_RUTE && m && m.frame === "rute" && bacaMK(m.mk)) { opsi.frame = "rute"; opsi.mk = bacaMK(m.mk); }
     rapikanFormat();
     undang = null;
     sentuh(); setState("kode");
@@ -729,7 +719,7 @@
     $("sfFmt").textContent = modeStrip() ? "Strip " + stripNow().nama : f.nama + (opsi.mode === "boomerang" ? " · " + md.nama : "");
     gambarPreviewBingkai();
     if (opsi.frame === "polaroid" && document.fonts) document.fonts.load(`700 80px Caveat`).then(gambarPreviewBingkai).catch(() => {});
-    if (opsi.frame === "rute" && ADA_RUTE) SpotRute.siap().then(() => { if (opsi.frame === "rute") gambarPreviewBingkai(); });
+    if (opsi.frame === "rute" && ADA_RUTE) SpotRute.siap(C.LOGO).then(() => { if (opsi.frame === "rute") gambarPreviewBingkai(); });
   }
 
   /* ---------------------------------------------------------------
@@ -992,7 +982,7 @@
     if (!strip) {
       setState("hitung"); kabari();
       if (opsi.frame === "polaroid" && document.fonts) { try { await document.fonts.load(`700 80px Caveat`); } catch (e) {} }
-      if (opsi.frame === "rute" && ADA_RUTE) await SpotRute.siap();
+      if (opsi.frame === "rute" && ADA_RUTE) await Promise.race([SpotRute.siap(C.LOGO), tunggu(3000)]);
       await Promise.race([logoMuat, tunggu(1500)]);
       for (let n = C.HITUNG_MUNDUR; n >= 1; n--) {
         $("sfHitung").innerHTML = `<span>${n}</span>`;
@@ -1043,8 +1033,9 @@
       } catch (e) { console.error("Spot Foto: stiker gagal dibuat", e); }
     }
     catat("foto", { format: labelFormat, bingkai: strip ? "strip" : opsi.frame, filter: opsi.filter, jenis: blob ? "boomerang" : "foto",
-      mk: opsi.frame === "rute" ? SpotRute.labelMK(opsi.mk || 1) : undefined,
-      level: opsi.frame === "rute" ? SpotRute.level(opsi.mk || 1, C.AMBANG_LEVEL) + 1 : undefined });
+      tema: opsi.frame === "rute" && ADA_RUTE ? SpotRute.namaTema(opsi.rute) : undefined });
+    // Foto berikutnya dengan bingkai Rute MK mendapat tema dan angka baru.
+    if (opsi.frame === "rute" && ADA_RUTE) { opsi.rute = SpotRute.acakRute(opsi.rute); setTimeout(() => { if (state === "kamera") gambarPreviewBingkai(); }, 0); }
     if ((strip || opsi.frame === "polaroid") && opsi.teks) catat("teks", { teks: opsi.teks });
 
     // 1) Berkas utuh (foto + stiker) ditulis di jalur terpisah yang dibaca HP sekali saja.

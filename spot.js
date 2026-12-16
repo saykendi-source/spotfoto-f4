@@ -16,28 +16,22 @@
   $("tempat").textContent = "Lorong Gedung " + LOKASI;
 
   let uid = null, layarData = null, layarAt = 0, antreanData = {}, mulaiAt = Date.now();
-  const RUTE = !!window.SpotRute;   // tema Rute MK tersedia
-  let ingin = !RUTE, diAntrean = false, haloAt = 0, nCmd = 0;
-  let pilihanMK = 1, mulaiRute = false;
-  let tema = RUTE ? { aksen: SpotRute.bacaAksen(C.WARNA_AKSEN), ambang: SpotRute.bacaAmbang(C.AMBANG_LEVEL).join(",") } : null;
+  let ingin = true, diAntrean = false, haloAt = 0, nCmd = 0;
   let sesiSaya = null, lepasSesi = [], info = null, hasilSesi = {}, galeri = [];
   const sesiUsai = new Set();   // sesi yang sudah berakhir, jangan dipasang lagi
-  let layar = RUTE ? "mk" : "hubung", batas = 0, terakhirKode = "";
-  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4", mk: null };
-  // Firebase Rules hanya menerima teks pendek: jumlah MK dikirim sebagai teks "1".."6".
-  const opsiKirim = () => Object.assign({}, opsi, { mk: opsi.mk ? String(opsi.mk) : null });
+  let layar = "hubung", batas = 0, terakhirKode = "";
+  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4" };
+  const opsiKirim = () => Object.assign({}, opsi);
   let fitur = { teks: true, boomerang: !!C.BOOMERANG };
 
   function ke(l) {
     if (l === layar) return;
     layar = l;
-    document.body.classList.toggle("rute", l === "mk");
     document.querySelectorAll("section[data-layar]").forEach(s => s.classList.toggle("aktif", s.dataset.layar === l));
     window.scrollTo(0, 0);
     if (l === "kode") setTimeout(() => $("inKode").focus(), 60);
   }
   document.querySelector(`section[data-layar="${layar}"]`).classList.add("aktif");
-  document.body.classList.toggle("rute", layar === "mk");
 
   function infoLayar(judul, teks, tombol) {
     $("infoJudul").textContent = judul; $("infoTeks").textContent = teks || "";
@@ -86,7 +80,7 @@
     const lainMenunggu = Object.keys(antreanData).some(u => u !== uid);
     const giliranKu = l.state === "idle" && (l.undang ? l.undang === uid : !lainMenunggu);
     if (giliranKu) {
-      if (Date.now() - haloAt > 3000) { haloAt = Date.now(); kirim("halo", mulaiRute ? { frame: "rute", mk: String(pilihanMK) } : {}); }
+      if (Date.now() - haloAt > 3000) { haloAt = Date.now(); kirim("halo", {}); }
       if (layar !== "antre") ke("hubung");
       return;
     }
@@ -309,9 +303,7 @@
     b.dataset.jenis = jenis; b.dataset.id = item.id;
     b.innerHTML = (jenis === "filter" ? `<i style="filter:${item.css}"></i>` : "") + item.nama;
     b.addEventListener("click", () => {
-      opsi[jenis] = jenis === "mk" ? Number(item.id) : item.id;
-      if (jenis === "mk") pilihanMK = opsi.mk;
-      if (jenis === "frame" && item.id === "rute" && !opsi.mk) opsi.mk = pilihanMK;
+      opsi[jenis] = item.id;
       rapikanFormat(); tandai(); kirim("atur", opsiKirim());
     });
     return b;
@@ -330,7 +322,6 @@
     c.innerHTML = `<span aria-hidden="true" style="display:inline-block;width:14px;padding:2px;border:2px solid currentColor;border-radius:3px;margin-right:3px">${fotoIkon}</span>` + s.nama;
     $("pilJumlah").appendChild(c);
   });
-  for (let i = 1; i <= 6; i++) $("pilMK").appendChild(chip({ id: String(i), nama: i === 6 ? "6+" : String(i) }, "mk"));
   // Story 9:16 hanya untuk Rute MK; Lebar 16:9 tidak untuk Rute MK (sama dengan aturan di TV).
   const formatBoleh = f => !(f.khusus && f.khusus !== opsi.frame) && !(opsi.frame === "rute" && f.id === "lebar");
   function rapikanFormat() {
@@ -355,7 +346,6 @@
     $("grupJumlah").hidden = !strip;
     $("grupFormat").hidden = strip;
     $("grupBingkai").hidden = strip;
-    $("grupMK").hidden = strip || opsi.frame !== "rute";
     $("grupTeks").hidden = !fitur.teks || !(strip || (f && f.teks));
     $("labelTeks").textContent = strip ? "Tulisan di bawah strip" : "Tulisan di polaroid";
     inTeks.placeholder = strip ? "Misalnya: Hari-hari yang tak terlupakan" : "Tulis sesuatu, misalnya: Hari pertama kuliah!";
@@ -391,8 +381,7 @@
     const a = b.dataset.aksi;
     if (a === "baru") {
       haloAt = 0;
-      if (RUTE) { ingin = false; renderMK(); ke("mk"); }   // pilih jumlah MK lagi
-      else { ingin = true; ke("hubung"); evaluasi(); }
+      ingin = true; ke("hubung"); evaluasi();
     }
     else if (a === "muatUlang") location.reload();
     else if (a === "jepret") { kirim("jepret"); $("rana").disabled = true; }
@@ -419,46 +408,6 @@
     }
   }, 500);
 
-  /* ---------------- Layar "Berapa MK kamu hari ini?" ---------------- */
-  function renderMK() {
-    if (!RUTE) return;
-    const mk = pilihanMK, d = { mk, waktu: new Date(), lokasi: "Lorong " + LOKASI, aksen: tema.aksen, ambang: tema.ambang };
-    const lv = SpotRute.level(mk, tema.ambang);
-    document.querySelector("section.mk").style.setProperty("--aksen", SpotRute.bacaAksen(tema.aksen));
-    $("mkAngka").textContent = SpotRute.labelMK(mk);
-    $("mkKurang").disabled = mk <= 1; $("mkTambah").disabled = mk >= SpotRute.MK_MAKS;
-    document.querySelectorAll("#mkChip button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.mk) === mk)));
-    document.querySelectorAll("#mkMeter span").forEach((s, i) => s.classList.toggle("on", i <= lv));
-    $("mkLevel").textContent = `LEVEL ${lv + 1} DARI 4`;
-    $("mkNama").textContent = SpotRute.LEVEL[lv].nama;
-    const cv = $("mkRute"), dpr = Math.min(3, window.devicePixelRatio || 1), ukuran = 220;
-    if (cv.width !== ukuran * dpr) { cv.width = ukuran * dpr; cv.height = ukuran * dpr; }
-    const ctx = cv.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    SpotRute.gambarPratinjau(ctx, ukuran, d);
-  }
-  function aturMK(n) { pilihanMK = Math.max(1, Math.min(SpotRute.MK_MAKS, n)); renderMK(); }
-  function mulaiDariMK(pakaiRute) {
-    mulaiRute = pakaiRute;
-    if (pakaiRute) { opsi.frame = "rute"; opsi.mk = pilihanMK; opsi.format = "feed"; }
-    ingin = true; haloAt = 0; ke("hubung"); evaluasi();
-  }
-  if (RUTE) {
-    $("mkTanggal").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" }).format(new Date()).replace(/\./g, "");
-    for (let i = 1; i <= SpotRute.MK_MAKS; i++) {
-      const b = document.createElement("button");
-      b.type = "button"; b.dataset.mk = i; b.textContent = SpotRute.labelMK(i);
-      b.addEventListener("click", () => aturMK(i));
-      $("mkChip").appendChild(b);
-    }
-    $("mkKurang").addEventListener("click", () => aturMK(pilihanMK - 1));
-    $("mkTambah").addEventListener("click", () => aturMK(pilihanMK + 1));
-    $("mkAmbil").addEventListener("click", () => mulaiDariMK(true));
-    $("mkLewati").addEventListener("click", () => mulaiDariMK(false));
-    renderMK();
-    SpotRute.siap().then(renderMK);
-  }
-
   /* ---------------- Mulai ---------------- */
   T.masuk().then(u => {
     uid = u;
@@ -469,7 +418,6 @@
     });
     T.dengar("layar", l => {
       layarData = l; layarAt = Date.now();
-      if (RUTE && l && l.tema && JSON.stringify(l.tema) !== JSON.stringify(tema)) { tema = l.tema; renderMK(); }
       evaluasi();
     });
   }).catch(e => { console.error(e); infoLayar("Tidak dapat terhubung", "Periksa koneksi internet HP-mu, lalu coba lagi.", true); });

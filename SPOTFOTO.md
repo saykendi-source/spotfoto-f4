@@ -18,7 +18,7 @@ HP (spot.html) ──perintah──► Firebase Realtime DB ◄──status/hasi
 | `spotfoto-config.js` | Satu-satunya tempat pengaturan (Firebase, Apps Script, teks bingkai, dll.) |
 | `spotfoto-transport.js` | Lapisan data: Firebase (dengan Auth) atau mode lokal untuk uji coba; daftar filter, bingkai, ukuran |
 | `spotfoto.js` | Modul TV: sesi, antrean, kamera, bingkai, unggah, catatan |
-| `spotfoto-rute.js` | Tema **Rute MK**: aturan level, pembuat rute, stiker (dipakai TV dan HP) |
+| `spotfoto-rute.js` | Bingkai **Rute MK**: 4 tema acak, rute, stiker (dipakai TV) |
 | `fonts/` | Barlow dan Barlow Semi Condensed (OFL) untuk stiker, dimuat dari repo sendiri |
 | `manifest.json`, `ikon-*.png` | Supaya halaman TV bisa dipasang sebagai aplikasi layar penuh di Chrome |
 | `spot.html`, `spot.js` | Halaman HP yang dibuka dari QR |
@@ -71,8 +71,6 @@ Lembar **Pengaturan** dibaca TV setiap 5 menit, jadi perubahan berlaku tanpa men
 | `KAMPUS` | Dipakai hanya bila logo gagal dimuat (cap teks cadangan) |
 | `PROMOSI` | Teks promosi kecil di bingkai, misalnya akun Instagram atau situs prodi (kosong = tidak tampil) |
 | `KATA_TERLARANG` | Daftar kata (dipisah koma) yang ditolak di tulisan polaroid |
-| `WARNA_AKSEN` | Warna aksen stiker Rute MK, format `#RRGGBB` (bawaan `#FF7A2F`) |
-| `AMBANG_LEVEL` | Jumlah MK minimal untuk Level 1, 2, 3, 4 (bawaan `1,2,3,5`) |
 | `KUNCI@LOKASI` | Pengaturan khusus satu lokasi, misalnya `NAMA_TEMPAT@F6` |
 
 Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` (isi tulisan polaroid), `teks_ditolak`, `kode_salah`, `sesi_selesai` (alasan, jumlah foto, durasi), `unggah`, `unggah_ditolak`, `galat`, dan `perawatan`. Log dirapikan otomatis bila lebih dari 20.000 baris.
@@ -112,22 +110,23 @@ Bingkai Polaroid, Pita lorong, dan Strip memakai `logo-prodi.png` (PNG transpara
 
 Di layar TV, area di luar foto diredupkan; label dan info kelas berikutnya dipindah ke sisi kiri/kanan agar area foto bersih.
 
-## Tema Rute MK (stiker level ruwet)
+## Bingkai Rute MK
 
-1. Setelah scan QR, HP menampilkan **Berapa MK kamu hari ini?** (−/+, chip 1–6+, pratinjau level dan rute). Layar ini muncul sebelum HP menghubungi TV, jadi tidak memakai jatah waktu layar maupun jeda 20 detik. **Lewati** memakai bingkai biasa.
-2. **Ambil foto** memilih bingkai **Rute MK** secara otomatis. Bingkai lain tetap bisa dipilih; jumlah MK bisa diubah di layar kamera.
-3. Hasil: foto **Feed 4:5** atau **Story 9:16** dengan stiker tegak di tengah foto (susunan sama dengan stiker saja) (Lebar 16:9 tidak tersedia untuk tema ini), ditambah **stiker saja** berupa PNG transparan 1080 × 1920. Keduanya dikirim ke HP dan disimpan ke Drive.
+Dipilih dari menu **Bingkai** di HP seperti bingkai lain (tidak ada layar isian). Setiap foto mendapat **tema acak** (tidak sama dengan foto sebelumnya) dan **angka acak**:
 
-| Jumlah MK (bawaan) | Level | Rute |
-|---|---|---|
-| 1 | 1 · Kuliah Santai | Goresan bolak-balik diagonal, garis paling tebal |
-| 2 | 2 · Lumayan | Satu elips miring diputari 7 kali |
-| 3–4 | 3 · Hari Sibuk | Ekor masuk, gumpalan liar 13 putaran, dua lonjakan, ekor keluar |
-| 5+ | 4 · Kuliah Maraton | Angka 8 diputari 28 kali, garis paling tipis |
+| Tema | Judul | Statistik | Rute |
+|---|---|---|---|
+| SKS Run | academic marathon. | Distance 18–144 SKS · Survival Rate 99% · Duration 3,5–7 Tahun | toga |
+| Kopi Run | midnight athlete. | Coffee Intake 3–9 Cups · Sleep Time 12–59m · Brain Battery 1–15% | cangkir kopi |
+| Debug Run | debugging marathon. | Lines of Code 512–9.999 · Errors Fixed 1–3 · New Errors 37–999 | `</>` |
+| Skripsi Run | endless journey. | Total Revisions 12–200 · Supervisor Offline · Graduation ETA Unknown | simpul tak berujung |
 
-Rute dibuat dari angka acak ber-seed **tanggal + jumlah MK**: foto ulang di hari yang sama menghasilkan rute yang sama, besok berbeda. Bentuk tiap level (jumlah putaran, variasi ukuran, goyangan, tebal garis) diatur di objek `LEVEL` dalam `spotfoto-rute.js`.
-
-Stiker memakai PNG, jadi `SpotFoto.gs` perlu `"image/png"` di `MIME_BOLEH` (lalu deploy versi baru). Tanpa itu stiker tetap sampai ke HP, tetapi tidak tersimpan di Drive.
+- Pratinjau di TV menampilkan tema yang akan terfoto; setelah jepret, tema diganti.
+- Format: **Feed 4:5** atau **Story 9:16** (Story hanya untuk bingkai ini; Lebar 16:9 tidak tersedia).
+- Setiap foto juga menghasilkan **stiker PNG transparan 9:16** (tombol "Unduh stiker saja" di HP, ikut tersimpan di Drive).
+- Huruf Montserrat (`fonts/montserrat-*.woff2`, lisensi OFL) dan logo putih dibuat otomatis dari `logo-prodi.png`.
+- Teks tema dan rentang angka diubah di `spotfoto-rute.js` (daftar `TEMA`).
+- Baris `WARNA_AKSEN` dan `AMBANG_LEVEL` di Sheet tidak dipakai lagi dan boleh dihapus.
 
 ## Mode Strip (foto beruntun)
 
@@ -147,4 +146,4 @@ Filter tetap berlaku. Tulisan strip melewati saringan `KATA_TERLARANG` yang sama
 
 ## Pengaturan lain di `spotfoto-config.js` / `SPOTFOTO_CONFIG`
 
-`JEDA_DETIK` (20), `FORMAT_AWAL` (`feed`), `HITUNG_MUNDUR` (3), `MAKS_SALAH_KODE` (3), `JEDA_SETELAH_GAGAL_DETIK` (30), `UNDANGAN_DETIK` (15), `HAPUS_SESI_DETIK` (60), `CERMIN` / `SIMPAN_CERMIN` (true). Tombol **Esc** pada remote/keyboard TV mengakhiri sesi.
+`JEDA_DETIK` (20), `FORMAT_AWAL` (`feed`), `HITUNG_MUNDUR` (3), `MAKS_SALAH_KODE` (3), `JEDA_SETELAH_GAGAL_DETIK` (30), `UNDANGAN_DETIK` (15), `HAPUS_SESI_DETIK` (60), `CERMIN` (true: layar TV seperti cermin) / `SIMPAN_CERMIN` (false: foto disimpan tidak terbalik agar tulisan di latar terbaca). Tombol **Esc** pada remote/keyboard TV mengakhiri sesi.
