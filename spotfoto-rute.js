@@ -114,7 +114,7 @@
         } catch (e) { logoPutih = null; }
         selesai();
       };
-      img.onerror = () => selesai();
+      img.onerror = () => { janjiSiap = null; selesai(); };   // dicoba lagi pada pemanggilan siap() berikutnya
       img.src = logoSrc;
     });
     janjiSiap = Promise.all(huruf.concat(logo)).then(() => true);

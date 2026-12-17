@@ -772,6 +772,10 @@ async function cekAplikasi(){
     const isi = await Promise.all(berkas.map(b => fetch(dasar + b + "?_cek=" + Date.now(), { cache: "no-store" })
       .then(r => r.ok ? r.text() : "").catch(() => "")));
     if (!isi[0]) return;
+    // Versi Spot Foto yang sedang berjalan dibandingkan dengan versi di server. Ini menangkap
+    // kasus halaman termuat dari cache lama (mis. perangkat menyala sebelum internet tersambung).
+    const versiServer = (isi[1].match(/const VERSI = "([^"]+)"/) || [])[1];
+    if (versiServer && window.SPOTFOTO_VERSI && versiServer !== window.SPOTFOTO_VERSI && !sibukFoto()) { location.reload(); return; }
     const h = sidik(isi.join("\n"));
     if (sidikAplikasi === null) sidikAplikasi = h;
     else if (h !== sidikAplikasi && !sibukFoto()) location.reload(); // tunda bila sesi foto berjalan
@@ -1107,6 +1111,9 @@ if (CONFIG.SUMBER_DATA) {
 renderDataInfo();
 cekAplikasi();
 setInterval(cekAplikasi, CONFIG.CEK_APLIKASI_MENIT * 60000);
+// Cek juga segera setelah internet tersambung kembali, dan sekali lagi 1 menit setelah halaman dibuka.
+window.addEventListener("online", () => setTimeout(cekAplikasi, 5000));
+setTimeout(cekAplikasi, 60000);
 demo.hidden = !(qs.get("demo") === "1" || (SAMPLE && qs.get("demo") !== "0"));
 syncDemo();
 tick();

@@ -61,7 +61,8 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-16c";   // tampil di penanda status, untuk memastikan TV memakai berkas terbaru
+  const VERSI = "2026-12-17";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
+  window.SPOTFOTO_VERSI = VERSI;
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
   tandaStatus.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:99999;max-width:60vw;padding:10px 16px;border-radius:12px;" +
@@ -587,13 +588,17 @@
      MEREK PRODI di bingkai (promosi Teknologi Informasi)
      --------------------------------------------------------------- */
   const merekProdi = () => C.JUDUL + (C.KAMPUS ? " " + C.KAMPUS : "");
-  // Logo prodi dimuat sekali. Bila gagal dimuat, bingkai memakai cap teks (lencana + nama prodi).
+  // Logo prodi. Bila gagal dimuat (mis. internet belum tersambung saat perangkat menyala),
+  // dicoba lagi setiap menit; selama itu bingkai memakai cap teks (lencana + nama prodi).
   const LOGO = new Image();
   let logoSiap = false;
   const logoMuat = new Promise(selesai => {
     if (!C.LOGO) return selesai();
     LOGO.onload = () => { logoSiap = true; selesai(); try { if (state === "kamera" || state === "siap") gambarPreviewBingkai(); } catch (e) {} };
-    LOGO.onerror = () => { console.warn("Spot Foto: logo tidak dapat dimuat:", C.LOGO); selesai(); };
+    LOGO.onerror = () => {
+      console.warn("Spot Foto: logo tidak dapat dimuat, dicoba lagi 1 menit lagi:", C.LOGO); selesai();
+      setTimeout(() => { LOGO.src = C.LOGO + (C.LOGO.includes("?") ? "&" : "?") + "u=" + Date.now(); }, 60000);
+    };
     LOGO.src = C.LOGO;
   });
   // Gambar logo setinggi h. rata: "kiri" (x = tepi kiri), "kanan" (x = tepi kanan), "tengah" (x = titik tengah).
