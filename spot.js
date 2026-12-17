@@ -155,12 +155,12 @@
     const sid = sesiSaya;
     Object.entries(h).forEach(([k, v]) => {
       const x = hasilSesi[k] = Object.assign(hasilSesi[k] || {}, v);
-      if ((v.punyaBerkas || v.stikerNama) && !x._minta) { x._minta = true; ambilBerkas(sid, k, x, 0); }
+      if (v.punyaBerkas && !x._minta) { x._minta = true; ambilBerkas(sid, k, x, 0); }
     });
     if (layar === "hasil" || (info && info.state === "hasil")) tampilHasil();
   }
 
-  // Foto utuh dan stiker diambil SEKALI per foto dari sesi/<sid>/berkas/<id>.
+  // Foto utuh diambil SEKALI per foto dari sesi/<sid>/berkas/<id>.
   // Perubahan status/link berikutnya tidak membuat foto besar ikut terunduh lagi.
   function ambilBerkas(sid, k, h, coba) {
     T.sekali(`sesi/${sid}/berkas/${k}`).then(b => {
@@ -170,7 +170,6 @@
         return;
       }
       if (b.berkas) h.berkas = b.berkas;
-      if (b.stiker) h.stiker = b.stiker;
       if (sesiSaya === sid) { if (layar === "hasil" || (info && info.state === "hasil")) tampilHasil(); }
       else if (layar === "selesai") isiGaleri();   // sesi sudah selesai sebelum berkas tiba
     }).catch(() => { if (coba < 4) setTimeout(() => ambilBerkas(sid, k, h, coba + 1), 800); });
@@ -206,15 +205,6 @@
       } else a.textContent = vid ? "Simpan video" : "Simpan ke Galeri";
       a.dataset.cara = lewatBagikan ? "bagikan" : "unduh";
     }
-    const sb = $("hasilStiker");
-    sb.hidden = !h.stiker; sb.onclick = null;
-    if (h.stiker) {
-      const fs = fileDari(h.stiker, h.stikerNama || "stiker.png", "image/png");
-      if (!blobCache[fs.name]) blobCache[fs.name] = URL.createObjectURL(fs);
-      sb.href = blobCache[fs.name]; sb.setAttribute("download", fs.name);
-      if (IOS && navigator.canShare && navigator.canShare({ files: [fs] }))
-        sb.onclick = e => { e.preventDefault(); navigator.share({ files: [fs] }).catch(() => {}); };
-    }
     const drive = $("hasilDrive");
     drive.hidden = !h.lihat;
     if (h.lihat) drive.href = h.lihat;
@@ -226,7 +216,6 @@
       : ios ? "Ketuk Simpan ke Foto, lalu pilih “Simpan Gambar”. Foto masuk ke aplikasi Foto."
       : IOS ? "Foto tersimpan di aplikasi File → Unduhan. Atau tekan lama gambar di atas, lalu pilih “Tambahkan ke Foto”."
       : "Foto tersimpan di folder Download dan muncul di Galeri atau Google Foto, album Download.";
-    if (h.stiker && !vid) $("hasilCatatan").textContent += " Stiker saja berupa PNG transparan 9:16 untuk ditempel di Story.";
   }
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -283,7 +272,7 @@
     ke("selesai");
   }
 
-  // Galeri akhir. Stiker tampil sebagai item sendiri tepat sesudah fotonya.
+  // Galeri akhir.
   let alasanSelesai = "pengguna";
   function isiGaleri() {
     const [j, t] = ALASAN[alasanSelesai] || ALASAN.pengguna;
@@ -291,11 +280,10 @@
     const semua = [];
     galeri.forEach(h => {
       semua.push(h);
-      if (h.stiker) semua.push({ jenis: "stiker", format: "stiker", nama: h.stikerNama || "stiker.png", berkas: h.stiker, pratinjau: h.stiker });
     });
     const siap = semua.filter(g => g.unduh || g.berkas);
     $("selesaiTeks").textContent = siap.length ? (t ? t + " " : "") + "Fotomu:" : (t || "Pindai QR lagi kapan saja untuk berfoto.");
-    $("galeri").innerHTML = siap.map(g => `<a href="${hrefUnduh(g)}" download="${g.nama}"${sumberBerkas(g) ? "" : ' target="_blank" rel="noopener"'}><img src="${g.pratinjau}" alt="${g.jenis === "video" ? "Boomerang" : "Foto"} ${g.nama}"><b>${g.jenis === "video" ? "🔁 Boomerang" : String(g.format || "").startsWith("strip") ? "🎞️ Strip" : g.jenis === "stiker" ? "Stiker" : ((P.format.find(f => f.id === g.format) || {}).nama || "")}</b></a>`).join("");
+    $("galeri").innerHTML = siap.map(g => `<a href="${hrefUnduh(g)}" download="${g.nama}"${sumberBerkas(g) ? "" : ' target="_blank" rel="noopener"'}><img src="${g.pratinjau}" alt="${g.jenis === "video" ? "Boomerang" : "Foto"} ${g.nama}"><b>${g.jenis === "video" ? "🔁 Boomerang" : String(g.format || "").startsWith("strip") ? "🎞️ Strip" : ((P.format.find(f => f.id === g.format) || {}).nama || "")}</b></a>`).join("");
     $("catatanHapus").hidden = !siap.some(g => g.lihat);
   }
 
@@ -326,10 +314,10 @@
     $("pilJumlah").appendChild(c);
   });
   // Story 9:16 hanya untuk Rute MK; Lebar 16:9 tidak untuk Rute MK (sama dengan aturan di TV).
-  const formatBoleh = f => !(f.khusus && f.khusus !== opsi.frame) && !(opsi.frame === "rute" && f.id === "lebar");
+  const formatBoleh = f => SpotTransport.formatBoleh(f, opsi.frame);
   function rapikanFormat() {
     const f = P.format.find(x => x.id === opsi.format);
-    if (!f || !formatBoleh(f)) opsi.format = "feed";
+    if (!f || !formatBoleh(f)) opsi.format = (P.format.find(formatBoleh) || P.format[0]).id;
   }
   P.mode.forEach(m => {
     const b = document.createElement("button");
@@ -349,6 +337,7 @@
     // Grup hanya tampil bila ada lebih dari satu pilihan (Ukuran: hanya untuk Rute MK, Feed atau Story).
     $("grupJumlah").hidden = !strip || Object.keys(P.strip).length < 2;
     $("grupFormat").hidden = strip || P.format.filter(formatBoleh).length < 2;
+    $("grupFilter").hidden = !strip && opsi.frame === "cctv";   // CCTV selalu hitam putih
     $("grupBingkai").hidden = strip;
     $("grupTeks").hidden = !fitur.teks || !(strip || (f && f.teks));
     $("labelTeks").textContent = strip ? "Tulisan di bawah strip" : "Tulisan di polaroid";

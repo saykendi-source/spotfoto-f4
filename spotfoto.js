@@ -61,7 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-16";   // tampil di penanda status, untuk memastikan TV memakai berkas terbaru
+  const VERSI = "2026-12-16c";   // tampil di penanda status, untuk memastikan TV memakai berkas terbaru
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
   tandaStatus.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:99999;max-width:60vw;padding:10px 16px;border-radius:12px;" +
@@ -91,10 +91,19 @@
      --------------------------------------------------------------- */
   const fontLink = document.createElement("link");
   fontLink.rel = "stylesheet";
-  fontLink.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap";
+  fontLink.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=VT323&display=swap";
   document.head.appendChild(fontLink);
   const FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
   const FONT_TANGAN = '"Caveat", "Segoe Print", "Comic Sans MS", cursive';
+  const FONT_CCTV = '"VT323", "DejaVu Sans Mono", "Courier New", monospace';
+  // Bingkai CCTV selalu hitam putih (filter pilihan diabaikan).
+  const FILTER_CCTV = "grayscale(1) contrast(1.18) brightness(1.04)";
+  const filterAktif = (tanpaBingkai) => (!tanpaBingkai && !modeStrip() && opsi.frame === "cctv") ? FILTER_CCTV : filterCss(opsi.filter);
+  const hurufSiap = async () => {
+    if (!document.fonts) return;
+    const f = opsi.frame === "polaroid" ? "700 80px Caveat" : opsi.frame === "cctv" ? "48px VT323" : null;
+    if (f) { try { await Promise.race([document.fonts.load(f), tunggu(2500)]); } catch (e) {} }
+  };
   const FONT_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 
   const css = `
@@ -229,10 +238,11 @@
      --------------------------------------------------------------- */
   const OPSI_AWAL = () => ({ frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL, mode: "foto", jumlah: "4", rute: null });
   const ADA_RUTE = !!window.SpotRute;
-  // Format khusus satu bingkai (Story 9:16 hanya untuk Rute MK) dan Lebar 16:9 tidak untuk Rute MK.
+  // Story 9:16 hanya untuk Rute MK (pilihan) dan CCTV (selalu 9:16); bingkai lain Feed 4:5.
   function rapikanFormat() {
     const f = PILIHAN.format.find(x => x.id === opsi.format);
-    if (!f || (f.khusus && f.khusus !== opsi.frame) || (opsi.frame === "rute" && opsi.format === "lebar")) opsi.format = "feed";
+    if (!SpotTransport.formatBoleh(f, opsi.frame))
+      opsi.format = (PILIHAN.format.find(x => SpotTransport.formatBoleh(x, opsi.frame)) || PILIHAN.format[0]).id;
     // Tema Rute MK (dan angkanya) diacak; pratinjau TV menampilkan tema yang akan terfoto.
     if (opsi.frame === "rute" && ADA_RUTE && !opsi.rute) opsi.rute = SpotRute.acakRute();
   }
@@ -626,6 +636,17 @@
     return u + jarak + wt;
   }
 
+  // Pola butiran (noise) untuk bingkai CCTV, dibuat sekali.
+  let polaButiran = null;
+  function butiranCctv(ctx) {
+    if (!polaButiran) {
+      const c = kanvas(160, 160), x = c.getContext("2d"), img = x.createImageData(160, 160);
+      for (let i = 0; i < img.data.length; i += 4) { const g = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = g; img.data[i + 3] = 255; }
+      x.putImageData(img, 0, 0); polaButiran = c;
+    }
+    return ctx.createPattern(polaButiran, "repeat");
+  }
+
   function gambarBingkai(ctx, id, W, H, waktu) {
     const d = waktu || new Date();
     const s = Math.min(W, H) / 1080, tegak = W / H < 1.2;
@@ -692,6 +713,33 @@
       }
     }
 
+    else if (id === "cctv") {
+      // Tampilan rekaman kamera pengawas: garis pindai, butiran, sudut bidik, CAM 01, REC, cap waktu.
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,.07)";
+      for (let y = 0; y < H; y += 4 * s) ctx.fillRect(0, y, W, 1.6 * s);          // garis pindai
+      ctx.globalAlpha = .09; ctx.fillStyle = butiranCctv(ctx); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+      const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.hypot(W, H) * .62);
+      v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.5)");
+      ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);                                 // sudut gelap
+      const m = 44 * s, L = 78 * s, li = 40 * s;
+      const sudut = (x, y, dx, dy, p) => { ctx.beginPath(); ctx.moveTo(x, y + dy * p); ctx.lineTo(x, y); ctx.lineTo(x + dx * p, y); ctx.stroke(); };
+      ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.lineWidth = 4 * s; ctx.lineCap = "square";
+      ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 6 * s;
+      sudut(m, m, 1, 1, L); sudut(W - m, m, -1, 1, L); sudut(m, H - m, 1, -1, L); sudut(W - m, H - m, -1, -1, L);
+      const xi = W * .19, yi = H * .15;                                            // sudut bidik dalam
+      sudut(xi, yi, 1, 1, li); sudut(W - xi, yi, -1, 1, li);
+      const uk = 58 * s, bulan = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][d.getMonth()];
+      ctx.font = `${uk}px ${FONT_CCTV}`; ctx.fillStyle = "#fff"; ctx.textBaseline = "middle";
+      const yAtas = m + 50 * s, yBawah = H - m - 50 * s;
+      ctx.fillText("CAM 01", m + 36 * s, yAtas);
+      ctx.textAlign = "right"; ctx.fillText("REC", W - m - 36 * s, yAtas);
+      const wr = ctx.measureText("REC").width;
+      ctx.fillStyle = "#e0312b"; ctx.beginPath(); ctx.arc(W - m - 36 * s - wr - 26 * s, yAtas - 2 * s, 15 * s, 0, 7); ctx.fill();
+      ctx.textAlign = "left"; ctx.fillStyle = "#fff";
+      ctx.fillText(`${bulan} ${pad(d.getDate())}, ${d.getFullYear()}   ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, m + 36 * s, yBawah);
+      ctx.restore();
+    }
     else if (id === "rute" && ADA_RUTE) {
       SpotRute.gambarOverlay(ctx, W, H, dataRute(d));
     }
@@ -730,14 +778,14 @@
   }
 
   function terapkanOpsi() {
-    video.style.filter = filterCss(opsi.filter);
+    video.style.filter = filterAktif(false);
     const r = areaLayar();
     root.classList.toggle("sf-sempit", r.w < 1920);
     root.style.setProperty("--sisi", r.x + "px");
     const f = fmtNow(), md = PILIHAN.mode.find(x => x.id === opsi.mode);
     $("sfFmt").textContent = modeStrip() ? "Strip " + stripNow().nama : f.nama + (opsi.mode === "boomerang" ? " · " + md.nama : "");
     gambarPreviewBingkai();
-    if (opsi.frame === "polaroid" && document.fonts) document.fonts.load(`700 80px Caveat`).then(gambarPreviewBingkai).catch(() => {});
+    if ((opsi.frame === "polaroid" || opsi.frame === "cctv") && document.fonts) hurufSiap().then(gambarPreviewBingkai).catch(() => {});
     if (opsi.frame === "rute" && ADA_RUTE) SpotRute.siap(C.LOGO).then(() => { if (opsi.frame === "rute") gambarPreviewBingkai(); });
   }
 
@@ -751,7 +799,7 @@
     const cv = kanvas(fw, fh), ctx = cv.getContext("2d"), a = areaSumber();
     ctx.save();
     if (C.SIMPAN_CERMIN && C.CERMIN) { ctx.translate(cv.width, 0); ctx.scale(-1, 1); }
-    ctx.filter = filterCss(opsi.filter);
+    ctx.filter = filterAktif(tanpaBingkai);
     ctx.drawImage(video, a.sx, a.sy, a.sw, a.sh, 0, 0, cv.width, cv.height);
     ctx.restore();
     if (!tanpaBingkai) gambarBingkai(ctx, opsi.frame, cv.width, cv.height, waktu);
@@ -1000,7 +1048,7 @@
     const strip = modeStrip();
     if (!strip) {
       setState("hitung"); kabari();
-      if (opsi.frame === "polaroid" && document.fonts) { try { await document.fonts.load(`700 80px Caveat`); } catch (e) {} }
+      await hurufSiap();
       if (opsi.frame === "rute" && ADA_RUTE) await Promise.race([SpotRute.siap(C.LOGO), tunggu(3000)]);
       await Promise.race([logoMuat, tunggu(1500)]);
       for (let n = C.HITUNG_MUNDUR; n >= 1; n--) {
@@ -1043,31 +1091,22 @@
     }
     if (tk !== token) return;
     nFoto++;
-    // Tema Rute MK: stiker saja (PNG transparan 9:16) untuk ditempel sendiri di Story.
-    let stiker = null, stikerNama = null;
-    if (!blob && !strip && opsi.frame === "rute" && ADA_RUTE) {
-      try {
-        stiker = SpotRute.kanvasStiker(dataRute(waktu), 1080).toDataURL("image/png");
-        stikerNama = nama.replace(/\.jpg$/, "_stiker.png");
-      } catch (e) { console.error("Spot Foto: stiker gagal dibuat", e); }
-    }
     catat("foto", { format: labelFormat, bingkai: strip ? "strip" : opsi.frame, filter: opsi.filter, jenis: blob ? "boomerang" : "foto",
       tema: opsi.frame === "rute" && ADA_RUTE ? SpotRute.namaTema(opsi.rute) : undefined });
     // Foto berikutnya dengan bingkai Rute MK mendapat tema dan angka baru.
     if (opsi.frame === "rute" && ADA_RUTE) { opsi.rute = SpotRute.acakRute(opsi.rute); setTimeout(() => { if (state === "kamera") gambarPreviewBingkai(); }, 0); }
     if ((strip || opsi.frame === "polaroid") && opsi.teks) catat("teks", { teks: opsi.teks });
 
-    // 1) Berkas utuh (foto + stiker) ditulis di jalur terpisah yang dibaca HP sekali saja.
+    // 1) Berkas utuh (foto) ditulis di jalur terpisah yang dibaca HP sekali saja.
     //    Jalur hasil hanya berisi data kecil (status, link, pratinjau) yang bisa berubah.
     const id = "h" + String(++nHasil).padStart(3, "0");
     const pakaiDrive = !!C.APPS_SCRIPT;
     const isiBerkas = blob ? (pakaiDrive ? null : sedang) : sedang;   // video hanya lewat Firebase bila tanpa Drive
-    if (isiBerkas || stiker) await T.set(`sesi/${sid}/berkas/${id}`, { berkas: isiBerkas, stiker });
+    if (isiBerkas) await T.set(`sesi/${sid}/berkas/${id}`, { berkas: isiBerkas });
     await T.set(`sesi/${sid}/hasil/${id}`, {
       jenis: blob ? "video" : "foto", format: labelFormat, pratinjau, nama, mime, h264,
       status: pakaiDrive ? "mengunggah" : "siap",
       punyaBerkas: !!isiBerkas,
-      stikerNama: stiker ? stikerNama : null,
       t: T.WAKTU
     });
 
@@ -1093,11 +1132,6 @@
         }
       }
       if (sesi === sid || Date.now() - lastAct < C.HAPUS_SESI_DETIK * 1000) T.update(`sesi/${sid}/hasil/${id}`, ubah);
-      // Stiker juga disimpan ke Drive, sama seperti yang diterima HP.
-      if (stiker && ubah.lihat) {
-        try { const j = await unggah(stiker, stikerNama, "image/png"); if (sesi === sid) T.update(`sesi/${sid}/hasil/${id}`, { stikerLihat: j.lihat }); }
-        catch (e) { catat("galat", { judul: "unggah stiker", pesan: String(e && e.message || e) }); }
-      }
     }
   }
 
@@ -1122,7 +1156,7 @@
         const daftar = (window.JadwalTV && JadwalTV.ringkasan) ? JadwalTV.ringkasan() : [];
         $("sfNext").textContent = daftar.length ? "Berikutnya " + daftar[idxNext++ % daftar.length] : "";
       }
-      if (opsi.frame === "pita") gambarPreviewBingkai();
+      if (opsi.frame === "pita" || opsi.frame === "cctv") gambarPreviewBingkai();   // jam berjalan
     }
     const n = Object.keys(antrean).length, ba = $("sfAntre");
     ba.classList.toggle("on", n > 0 && state !== "idle");

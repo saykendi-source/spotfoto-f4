@@ -37,12 +37,12 @@
       { id: "pita",     nama: "Pita lorong" },
       { id: "rute",     nama: "Rute MK" },   // tema stiker level ruwet (spotfoto-rute.js)
       { id: "polaroid", nama: "Polaroid", teks: true },
-      { id: "polos",    nama: "Tanpa bingkai" }
+      { id: "cctv",     nama: "CCTV" }        // hitam putih + tampilan rekaman kamera pengawas
     ],
     // foto = ukuran bagian foto (diberi bingkai); kartu = posisi foto di poster Story
     format: [
-      { id: "feed",       nama: "Feed 4:5",        w: 1080, h: 1350, foto: [1080, 1350] },
-      { id: "story",      nama: "Story 9:16",      w: 1080, h: 1920, foto: [1080, 1920], khusus: "rute" }    // hanya untuk bingkai Rute MK
+      { id: "feed",       nama: "Feed 4:5",        w: 1080, h: 1350, foto: [1080, 1350], kecuali: ["cctv"] },
+      { id: "story",      nama: "Story 9:16",      w: 1080, h: 1920, foto: [1080, 1920], khusus: ["rute", "cctv"] }    // Rute MK (pilihan) dan CCTV (selalu 9:16)
       // Lebar 16:9 dihapus agar pilihan lebih ringkas. Untuk mengaktifkan lagi tambahkan:
       // { id: "lebar", nama: "Lebar 16:9", w: 1600, h: 900, foto: [1600, 900] }
     ],
@@ -205,5 +205,7 @@
     return pakaiFirebase ? dbFirebase(lokasi, opsi.firebase) : dbLokal(lokasi);
   }
 
-  global.SpotTransport = { buat, PILIHAN, bersihLokasi };
+  // Apakah format boleh dipakai dengan bingkai tertentu (dipakai TV dan HP).
+  const formatBoleh = (f, frame) => !!f && !(f.khusus && !f.khusus.includes(frame)) && !(f.kecuali && f.kecuali.includes(frame));
+  global.SpotTransport = { buat, PILIHAN, bersihLokasi, formatBoleh };
 })(window);

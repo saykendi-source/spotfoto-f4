@@ -18,8 +18,8 @@ HP (spot.html) ──perintah──► Firebase Realtime DB ◄──status/hasi
 | `spotfoto-config.js` | Satu-satunya tempat pengaturan (Firebase, Apps Script, teks bingkai, dll.) |
 | `spotfoto-transport.js` | Lapisan data: Firebase (dengan Auth) atau mode lokal untuk uji coba; daftar filter, bingkai, ukuran |
 | `spotfoto.js` | Modul TV: sesi, antrean, kamera, bingkai, unggah, catatan |
-| `spotfoto-rute.js` | Bingkai **Rute MK**: 4 tema acak, rute, stiker (dipakai TV) |
-| `fonts/` | Barlow dan Barlow Semi Condensed (OFL) untuk stiker, dimuat dari repo sendiri |
+| `spotfoto-rute.js` | Bingkai **Rute MK**: 4 tema acak dan rute (dipakai TV) |
+| `fonts/` | Barlow dan Barlow Semi Condensed (OFL) dan Montserrat (OFL), dimuat dari repo sendiri |
 | `manifest.json`, `ikon-*.png` | Supaya halaman TV bisa dipasang sebagai aplikasi layar penuh di Chrome |
 | `spot.html`, `spot.js` | Halaman HP yang dibuka dari QR |
 | `cek-perangkat.html` | Pemeriksaan TV box + tempat menyimpan login akun TV |
@@ -97,7 +97,7 @@ Bingkai Polaroid, Pita lorong, dan Strip memakai `logo-prodi.png` (PNG transpara
 ## Data di Firebase tetap kecil
 
 - **Perintah HP** (`perintah/<uid>`) dihapus TV begitu selesai diproses. TV hanya menerima perintah yang baru atau berubah, tidak membaca ulang seluruh daftar. Penghapusan memakai transaksi: perintah yang baru dikirim HP tidak ikut terhapus. Aturan Firebase mengizinkan akun TV **menghapus** (bukan menulis) perintah.
-- **Foto utuh dan stiker** disimpan di `sesi/<sid>/berkas/<id>` dan dibaca HP **sekali** per foto. `sesi/<sid>/hasil/<id>` hanya berisi data kecil (nama, status, link Drive, pratinjau), jadi perubahan status tidak ikut membawa foto besar.
+- **Foto utuh** disimpan di `sesi/<sid>/berkas/<id>` dan dibaca HP **sekali** per foto. `sesi/<sid>/hasil/<id>` hanya berisi data kecil (nama, status, link Drive, pratinjau), jadi perubahan status tidak ikut membawa foto besar.
 - Perawatan harian Apps Script (`rawatSpotFoto`, pukul 02.00) juga membersihkan sisa perintah dan antrean yang lebih tua dari 1 jam, sebagai pengaman bila TV mati di tengah sesi. Hasilnya tercatat di lembar Log (jenis `perawatan`).
 
 ## Ukuran hasil
@@ -111,7 +111,11 @@ Di layar TV, area di luar foto diredupkan; label dan info kelas berikutnya dipin
 
 ## Pilihan di HP (diringkas)
 
-Urutan di layar kamera: **Mode** (Foto/Strip) → **Bingkai** (Pita lorong, Rute MK, Polaroid, Tanpa bingkai) → **Ukuran** (hanya muncul untuk Rute MK: Feed 4:5 atau Story 9:16) → **Tulisan** (Polaroid dan Strip) → **Filter** (Normal, Hangat, Hitam putih). Bingkai selain Rute MK selalu Feed 4:5. Strip selalu 4 foto. Lebar 16:9, filter Film, dan Strip 3 foto bisa diaktifkan lagi di `spotfoto-transport.js` (daftar `PILIHAN`).
+Urutan di layar kamera: **Mode** (Foto/Strip) → **Bingkai** (Pita lorong, Rute MK, Polaroid, CCTV) → **Ukuran** (hanya muncul untuk Rute MK: Feed 4:5 atau Story 9:16) → **Tulisan** (Polaroid dan Strip) → **Filter** (Normal, Hangat, Hitam putih; tidak tampil untuk CCTV). Pita lorong dan Polaroid selalu Feed 4:5; CCTV selalu Story 9:16. Strip selalu 4 foto. Lebar 16:9, filter Film, dan Strip 3 foto bisa diaktifkan lagi di `spotfoto-transport.js` (daftar `PILIHAN`).
+
+## Bingkai CCTV
+
+Selalu **Story 9:16**. Tampilan rekaman kamera pengawas: foto selalu hitam putih (filter pilihan diabaikan), garis pindai, butiran halus, sudut gelap, tanda sudut bidik, tulisan **CAM 01**, titik merah **REC**, dan cap waktu bergaya `DEC 16, 2026   18:22:13`. Huruf VT323 dimuat dari Google Fonts; bila tidak tersedia memakai huruf monospace bawaan.
 
 ## Bingkai Rute MK
 
@@ -126,7 +130,6 @@ Dipilih dari menu **Bingkai** di HP seperti bingkai lain (tidak ada layar isian)
 
 - Pratinjau di TV menampilkan tema yang akan terfoto; setelah jepret, tema diganti.
 - Format: **Feed 4:5** atau **Story 9:16** (Story hanya untuk bingkai ini; Lebar 16:9 tidak tersedia).
-- Setiap foto juga menghasilkan **stiker PNG transparan 9:16** (tombol "Unduh stiker saja" di HP, ikut tersimpan di Drive).
 - Huruf Montserrat (`fonts/montserrat-*.woff2`, lisensi OFL) dan logo putih dibuat otomatis dari `logo-prodi.png`.
 - Teks tema dan rentang angka diubah di `spotfoto-rute.js` (daftar `TEMA`).
 - Baris `WARNA_AKSEN` dan `AMBANG_LEVEL` di Sheet tidak dipakai lagi dan boleh dihapus.
