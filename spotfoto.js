@@ -61,7 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-18b";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
+  const VERSI = "2026-12-18c";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
   window.SPOTFOTO_VERSI = VERSI;
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");

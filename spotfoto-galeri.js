@@ -70,7 +70,12 @@
     isi.filter(r => r.tgl !== tgl).forEach(r => hapusDb(r.id));     // foto hari lain dihapus
     foto.forEach(f => f.url && URL.revokeObjectURL(f.url));
     foto = isi.filter(r => r.tgl === tgl).sort((a, b) => a.t - b.t);
-    foto.forEach(r => { if (!r.no) { r.no = nomorBaru(); const { url, ...simpan } = r; perbaruiDb(simpan); } });   // data versi lama
+    // Data versi lama: beri nomor dan susun ulang dengan cara penempatan terbaru, lalu simpan.
+    if (foto.some(r => !r.no || r.tata !== TATA)) {
+      foto.forEach(r => { if (!r.no) r.no = nomorBaru(); });
+      tataUlang(foto);
+      foto.forEach(r => { const { url, ...simpan } = r; perbaruiDb(simpan); });
+    }
     foto.filter(r => nomorDihapus.has(r.no)).forEach(r => hapusDb(r.id));
     foto = foto.filter(r => !nomorDihapus.has(r.no)).map(r => Object.assign(r, { url: URL.createObjectURL(r.gambar) }));
     bangun();
@@ -97,30 +102,50 @@
   // Kotak luar kartu yang diputar (cukup untuk menghitung tumpang tindih).
   const kotak = f => ({ x0: f.x, y0: f.y, x1: f.x + KARTU, y1: f.y + TINGGI });
   const irisan = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
-  // Cari posisi acak di lapis L. Di antara posisi yang tumpangnya kecil, utamakan yang menempel ke
-  // tepi atau ke foto lain, supaya celah kosong terisi dulu (tetap acak, tidak berbaris rapi).
-  function cariPosisi(L) {
-    const ar = L === 0 ? AREA0 : AREA, sama = foto.filter(f => f.lapis === L), luas = KARTU * TINGGI;
+  // Cari posisi di lapis L seperti orang menempel foto di papan: pilih tempat yang paling LONGGAR
+  // (paling jauh dari foto lain), dengan sedikit unsur acak agar tidak tampak seperti grid.
+  // Tepi papan dihitung setengah, jadi foto tidak menempel ke tepi tapi juga tidak takut mendekat.
+  function cariPosisi(L, sama, bawah) {
+    const ar = L === 0 ? AREA0 : AREA, luas = KARTU * TINGGI;
+    sama = sama || foto.filter(f => f.lapis === L);
+    bawah = bawah || foto.filter(f => f.lapis < L);   // foto di lapis bawah: sebisa mungkin jangan ditutup penuh
     let terbaik = null;
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 700; i++) {
       const c = { x: ar.x0 + Math.random() * (ar.x1 - ar.x0 - KARTU), y: ar.y0 + Math.random() * (ar.y1 - ar.y0 - TINGGI) };
       const tumpang = sama.reduce((s, f) => s + irisan(kotak(c), kotak(f)), 0) / luas;
-      let skor = tumpang;
-      if (tumpang <= BATAS_TUMPANG) {
-        let jarak = Math.min(c.x - ar.x0, ar.x1 - KARTU - c.x, c.y - ar.y0, ar.y1 - TINGGI - c.y);
-        sama.forEach(f => { jarak = Math.min(jarak, Math.hypot(Math.max(0, Math.abs(c.x - f.x) - KARTU), Math.max(0, Math.abs(c.y - f.y) - TINGGI))); });
-        skor = -1 + jarak / 2000;
-      }
+      // jarak bebas: celah ke foto terdekat, atau ke tepi papan (dihitung lebih ringan)
+      let longgar = Math.min(c.x - ar.x0, ar.x1 - KARTU - c.x, c.y - ar.y0, ar.y1 - TINGGI - c.y) * 2 + 60;
+      sama.forEach(f => {
+        const dx = Math.abs(c.x - f.x) - KARTU, dy = Math.abs(c.y - f.y) - TINGGI;
+        longgar = Math.min(longgar, dx > 0 || dy > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dy)) : -Math.sqrt(Math.max(0, -dx) * Math.max(0, -dy)));
+      });
+      // Di lapis atas: utamakan celah di antara foto lama (menutup sebagian), bukan tepat di atas satu foto.
+      let tutup = 0;
+      bawah.forEach(f => { const r = irisan(kotak(c), kotak(f)) / luas; tutup += r * r; });
+      const skor = (tumpang > BATAS_TUMPANG ? 1e6 * tumpang : 0) - longgar * (0.92 + Math.random() * 0.16) + tutup * 900;
       if (!terbaik || skor < terbaik.skor) terbaik = Object.assign(c, { tumpang, skor });
     }
     return terbaik;
+  }
+  // Susun ulang semua foto hari ini dengan cara penempatan terbaru (data versi lama).
+  const TATA = 2;
+  function tataUlang(daftar) {
+    const sudah = [];
+    daftar.forEach(f => {
+      const lapisMaks = sudah.reduce((m, g) => Math.max(m, g.lapis), -1);
+      for (let L = 0; L <= lapisMaks + 1; L++) {
+        const p = cariPosisi(L, sudah.filter(g => g.lapis === L), sudah.filter(g => g.lapis < L));
+        if (p.tumpang <= BATAS_TUMPANG || L === lapisMaks + 1) { Object.assign(f, { x: Math.round(p.x), y: Math.round(p.y), lapis: L, tata: TATA }); break; }
+      }
+      sudah.push(f);
+    });
   }
   function tempatkan() {
     const lapisMaks = foto.reduce((m, f) => Math.max(m, f.lapis), -1);
     for (let L = 0; L <= lapisMaks + 1; L++) {
       const p = cariPosisi(L);
       if (p.tumpang <= BATAS_TUMPANG || L === lapisMaks + 1)
-        return { x: Math.round(p.x), y: Math.round(p.y), lapis: L, rot: +((Math.random() - .5) * 14).toFixed(1) };
+        return { x: Math.round(p.x), y: Math.round(p.y), lapis: L, tata: TATA, rot: +((Math.random() - .5) * 14).toFixed(1) };
     }
   }
 

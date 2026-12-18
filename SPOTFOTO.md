@@ -99,7 +99,7 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 - Menggantikan halaman **linimasa** di rotasi jadwal, tampil **layar penuh** (tanpa info jadwal) selama durasi linimasa (`DURASI_TAMPILAN.timeline`, bawaan 15 detik).
 - Hanya foto bingkai **Polaroid**. Di HP ada sakelar **"Tampilkan di layar lorong hari ini"** (menyala secara bawaan); bila dimatikan, foto itu tidak dipajang.
 - Foto disimpan **di perangkat TV saja** (IndexedDB browser), tidak diunggah ke mana pun, dan **terhapus otomatis saat ganti hari**. Jumlah foto tidak dibatasi.
-- Penempatan: foto baru mengisi bagian yang masih kosong dulu (posisi acak, boleh bersinggungan tipis). Bila sudah penuh, foto baru masuk lapis berikutnya dan boleh menutupi foto lama, termasuk judul.
+- Penempatan seperti orang menempel foto di papan: setiap foto baru memilih tempat yang paling longgar (jauh dari foto lain, sedikit acak). Bila papan sudah penuh, foto baru masuk lapis berikutnya dan diselipkan di celah antara foto lama (menutup sebagian, bukan menutup satu foto penuh), boleh juga menutupi judul.
 - Animasi: waktu tampil dibagi rata per lapis (minimal 5 detik per lapis). Tumpukan apa adanya tampil dulu, lalu foto-foto yang tertutup naik **bersamaan** ke atas tumpukan per lapis.
 - Statistik kecil (bingkai favorit, tema terbanyak, jam tersibuk) dihitung dari semua foto hari itu, semua bingkai.
 - Setelah sesi yang menghasilkan foto Polaroid terpajang, layar menampilkan sambutan **"Baru saja di lorong ✨"** selama ±6 detik.
