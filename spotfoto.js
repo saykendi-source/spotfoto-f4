@@ -61,7 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-17";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
+  const VERSI = "2026-12-18";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
   window.SPOTFOTO_VERSI = VERSI;
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
@@ -237,7 +237,7 @@
   /* ---------------------------------------------------------------
      STATE
      --------------------------------------------------------------- */
-  const OPSI_AWAL = () => ({ frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL, mode: "foto", jumlah: "4", rute: null });
+  const OPSI_AWAL = () => ({ frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL, mode: "foto", jumlah: "4", rute: null, pajang: "1" });
   const ADA_RUTE = !!window.SpotRute;
   // Story 9:16 hanya untuk Rute MK (pilihan) dan CCTV (selalu 9:16); bingkai lain Feed 4:5.
   function rapikanFormat() {
@@ -323,7 +323,7 @@
     T.set(`sesi/${sesi}/info`, Object.assign({
       state, sisa: sisaDetik(), opsi: opsiHP, pesan,
       strip: stripKe ? { ke: stripKe, dari: Number(opsi.jumlah) } : null,
-      fitur: { teks: !!C.TEKS_AKTIF, boomerang: !!C.BOOMERANG }, t: T.WAKTU
+      fitur: { teks: !!C.TEKS_AKTIF, boomerang: !!C.BOOMERANG, galeri: !!(window.SpotGaleri && SpotGaleri.aktif()) }, t: T.WAKTU
     }, tambahan || {}));
   }
 
@@ -358,6 +358,9 @@
   function terapkanPengaturan(p) {
     if ("FOTO_AKTIF" in p) fiturFoto = p.FOTO_AKTIF !== false;
     if ("TEKS_AKTIF" in p) C.TEKS_AKTIF = p.TEKS_AKTIF !== false;
+    // Galeri "Lorong hari ini": GALERI_AKTIF (FALSE = mati), GALERI_RESET (teks baru = kosongkan hari ini).
+    if (window.SpotGaleri && ("GALERI_AKTIF" in p || "GALERI_RESET" in p))
+      SpotGaleri.atur({ aktif: !("GALERI_AKTIF" in p) || (p.GALERI_AKTIF !== false && String(p.GALERI_AKTIF).trim().toUpperCase() !== "FALSE"), reset: p.GALERI_RESET });
     if (p.JUDUL) C.JUDUL = String(p.JUDUL);
     if ("KAMPUS" in p) C.KAMPUS = String(p.KAMPUS || "");
     if ("PROMOSI" in p) C.PROMOSI = String(p.PROMOSI || "");
@@ -419,6 +422,7 @@
         sentuh();
         ["frame", "filter", "format", "mode"].forEach(k => { if (PILIHAN[k].some(x => x.id === m[k])) opsi[k] = m[k]; });
         if (PILIHAN.strip[m.jumlah]) opsi.jumlah = m.jumlah;
+        if (m.pajang === "0" || m.pajang === "1") opsi.pajang = m.pajang;   // tampil di galeri layar lorong
         if (!ADA_RUTE && opsi.frame === "rute") opsi.frame = "pita";
         rapikanFormat();
         if (!C.BOOMERANG && opsi.mode === "boomerang") opsi.mode = "foto";
@@ -523,6 +527,7 @@
     $("sfThumbs").innerHTML = ""; stripKe = 0;
     sesi = owner = kode = tokenUnggah = null; pesan = "";
     setState("idle");
+    if (window.SpotGaleri) setTimeout(() => SpotGaleri.sambut(), 300);   // "Baru saja di lorong" bila ada foto pajang
     $("sfWarn").classList.remove("on");
     tulisLayar();
     urusAntrean();
@@ -1065,7 +1070,7 @@
     const waktu = new Date();
     const fmt = fmtNow();
     const labelFormat = strip ? "strip" + opsi.jumlah : fmt.id;
-    let data, mime, nama, pratinjau, tampil, blob = null, h264 = false, sedang = null;
+    let data, mime, nama, pratinjau, tampil, blob = null, h264 = false, sedang = null, cvHasil = null;
 
     try {
       if (opsi.mode === "boomerang" && C.BOOMERANG) {
@@ -1078,6 +1083,7 @@
       } else {
         const cv = strip ? await ambilStrip(tk, waktu) : komposisi(1, waktu).cv;
         if (!cv) return;
+        cvHasil = cv;
         const flash = $("sfFlash");
         if (!strip) { flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on"); }
         data = cv.toDataURL("image/jpeg", C.MUTU_JPEG);
@@ -1096,11 +1102,19 @@
     }
     if (tk !== token) return;
     nFoto++;
+    const temaFoto = !strip && opsi.frame === "rute" && ADA_RUTE ? SpotRute.namaTema(opsi.rute) : null;   // sebelum tema diacak ulang
     catat("foto", { format: labelFormat, bingkai: strip ? "strip" : opsi.frame, filter: opsi.filter, jenis: blob ? "boomerang" : "foto",
       tema: opsi.frame === "rute" && ADA_RUTE ? SpotRute.namaTema(opsi.rute) : undefined });
     // Foto berikutnya dengan bingkai Rute MK mendapat tema dan angka baru.
     if (opsi.frame === "rute" && ADA_RUTE) { opsi.rute = SpotRute.acakRute(opsi.rute); setTimeout(() => { if (state === "kamera") gambarPreviewBingkai(); }, 0); }
     if ((strip || opsi.frame === "polaroid") && opsi.teks) catat("teks", { teks: opsi.teks });
+    // Galeri "Lorong hari ini": statistik dari semua foto; gambar hanya Polaroid yang setuju dipajang.
+    if (window.SpotGaleri) {
+      try {
+        SpotGaleri.catat({ bingkai: strip ? "strip" : opsi.frame, tema: temaFoto });
+        if (!strip && !blob && cvHasil && opsi.frame === "polaroid" && opsi.pajang !== "0") SpotGaleri.tambah(cvHasil, { sesi: sid });
+      } catch (e) { console.warn("Spot Foto: galeri gagal mencatat foto", e); }
+    }
 
     // 1) Berkas utuh (foto) ditulis di jalur terpisah yang dibaca HP sekali saja.
     //    Jalur hasil hanya berisi data kecil (status, link, pratinjau) yang bisa berubah.

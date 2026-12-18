@@ -20,12 +20,12 @@
   let sesiSaya = null, lepasSesi = [], info = null, hasilSesi = {}, galeri = [];
   const sesiUsai = new Set();   // sesi yang sudah berakhir, jangan dipasang lagi
   let layar = "hubung", batas = 0, terakhirKode = "";
-  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4" };
+  let opsi = { frame: "pita", filter: "normal", teks: "", format: C.FORMAT_AWAL || "feed", mode: "foto", jumlah: "4", pajang: "1" };
   // Kirim hanya pilihan yang dibaca TV, semuanya teks pendek (aturan Firebase menolak
   // perintah yang berisi objek atau teks panjang).
   const opsiKirim = () => ({ frame: opsi.frame, filter: opsi.filter, format: opsi.format,
-    mode: opsi.mode, jumlah: String(opsi.jumlah || "4"), teks: opsi.teks || "" });
-  let fitur = { teks: true, boomerang: !!C.BOOMERANG };
+    mode: opsi.mode, jumlah: String(opsi.jumlah || "4"), teks: opsi.teks || "", pajang: opsi.pajang === "0" ? "0" : "1" });
+  let fitur = { teks: true, boomerang: !!C.BOOMERANG, galeri: false };
 
   function ke(l) {
     if (l === layar) return;
@@ -114,7 +114,7 @@
     if (!i || !sesiSaya) return;
     info = i;
     batas = i.sisa != null ? Date.now() + i.sisa * 1000 : 0;
-    if (i.fitur) fitur = { teks: !!i.fitur.teks, boomerang: !!i.fitur.boomerang && !!C.BOOMERANG };
+    if (i.fitur) fitur = { teks: !!i.fitur.teks, boomerang: !!i.fitur.boomerang && !!C.BOOMERANG, galeri: !!i.fitur.galeri };
     if (i.opsi) {
       const ketik = document.activeElement === inTeks;
       opsi = Object.assign({}, i.opsi, ketik ? { teks: inTeks.value } : {});
@@ -340,12 +340,16 @@
     $("grupFilter").hidden = !strip && opsi.frame === "cctv";   // CCTV selalu hitam putih
     $("grupBingkai").hidden = strip;
     $("grupTeks").hidden = !fitur.teks || !(strip || (f && f.teks));
+    // Sakelar galeri: hanya untuk bingkai Polaroid (foto tunggal) dan bila galeri di TV aktif.
+    $("grupPajang").hidden = strip || opsi.frame !== "polaroid" || !fitur.galeri;
+    $("inPajang").checked = opsi.pajang !== "0";
     $("labelTeks").textContent = strip ? "Tulisan di bawah strip" : "Tulisan di polaroid";
     inTeks.placeholder = strip ? "Misalnya: Hari-hari yang tak terlupakan" : "Tulis sesuatu, misalnya: Hari pertama kuliah!";
     if (!$("rana").disabled) $("ranaLabel").textContent = labelRana();
   }
   tandai();
   inTeks.maxLength = P.MAKS_TEKS;
+  $("inPajang").addEventListener("change", () => { opsi.pajang = $("inPajang").checked ? "1" : "0"; tandai(); kirim("atur", opsiKirim()); });
   let tTeks = null;
   inTeks.addEventListener("input", () => {
     $("hitungTeks").textContent = inTeks.value.length + "/" + P.MAKS_TEKS;

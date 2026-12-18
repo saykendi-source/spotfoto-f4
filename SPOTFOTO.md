@@ -19,6 +19,7 @@ HP (spot.html) ──perintah──► Firebase Realtime DB ◄──status/hasi
 | `spotfoto-transport.js` | Lapisan data: Firebase (dengan Auth) atau mode lokal untuk uji coba; daftar filter, bingkai, ukuran |
 | `spotfoto.js` | Modul TV: sesi, antrean, kamera, bingkai, unggah, catatan |
 | `spotfoto-rute.js` | Bingkai **Rute MK**: 4 tema acak dan rute (dipakai TV) |
+| `spotfoto-galeri.js` | Galeri **Lorong hari ini**: foto Polaroid hari itu di layar TV (dipakai TV) |
 | `fonts/` | Barlow dan Barlow Semi Condensed (OFL) dan Montserrat (OFL), dimuat dari repo sendiri |
 | `manifest.json`, `ikon-*.png` | Supaya halaman TV bisa dipasang sebagai aplikasi layar penuh di Chrome |
 | `spot.html`, `spot.js` | Halaman HP yang dibuka dari QR |
@@ -70,6 +71,8 @@ Lembar **Pengaturan** dibaca TV setiap 5 menit, jadi perubahan berlaku tanpa men
 | `JUDUL`, `NAMA_TEMPAT` | `NAMA_TEMPAT` kosong = tidak ada tulisan lokasi di bingkai. Isi untuk acara, misalnya `Wisuda Oktober 2026` |
 | `KAMPUS` | Dipakai hanya bila logo gagal dimuat (cap teks cadangan) |
 | `PROMOSI` | Teks promosi kecil di bingkai, misalnya akun Instagram atau situs prodi (kosong = tidak tampil) |
+| `GALERI_AKTIF` | `FALSE` = galeri "Lorong hari ini" dimatikan (halaman linimasa tampil seperti biasa, sakelar di HP disembunyikan) |
+| `GALERI_RESET` | Isi teks **baru** apa saja (misalnya jam sekarang `13.45`) untuk mengosongkan galeri hari itu, mis. bila ada foto yang perlu diturunkan |
 | `KATA_TERLARANG` | Daftar kata (dipisah koma) yang ditolak di tulisan polaroid |
 | `KUNCI@LOKASI` | Pengaturan khusus satu lokasi, misalnya `NAMA_TEMPAT@F6` |
 
@@ -89,6 +92,17 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 
 - HP yang datang saat layar dipakai mendapat **nomor antrean** dan otomatis mendapat giliran. HP yang dipanggil punya 15 detik untuk merespons; jika tidak, giliran pindah ke berikutnya. Menutup halaman otomatis keluar dari antrean.
 - TV mengirim **detak** setiap 5 detik. Jika TV mati atau putus koneksi, HP menampilkan "Layar terputus" (langsung bila Firebase mendeteksi putus, paling lambat 15 detik).
+
+## Galeri "Lorong hari ini"
+
+- Menggantikan halaman **linimasa** di rotasi jadwal, tampil **layar penuh** (tanpa info jadwal) selama durasi linimasa (`DURASI_TAMPILAN.timeline`, bawaan 15 detik).
+- Hanya foto bingkai **Polaroid**. Di HP ada sakelar **"Tampilkan di layar lorong hari ini"** (menyala secara bawaan); bila dimatikan, foto itu tidak dipajang.
+- Foto disimpan **di perangkat TV saja** (IndexedDB browser), tidak diunggah ke mana pun, dan **terhapus otomatis saat ganti hari**. Jumlah foto tidak dibatasi.
+- Penempatan: foto baru mengisi bagian yang masih kosong dulu (posisi acak, boleh bersinggungan tipis). Bila sudah penuh, foto baru masuk lapis berikutnya dan boleh menutupi foto lama, termasuk judul.
+- Animasi: waktu tampil dibagi rata per lapis (minimal 5 detik per lapis). Tumpukan apa adanya tampil dulu, lalu foto-foto yang tertutup naik **bersamaan** ke atas tumpukan per lapis.
+- Statistik kecil (bingkai favorit, tema terbanyak, jam tersibuk) dihitung dari semua foto hari itu, semua bingkai.
+- Setelah sesi yang menghasilkan foto Polaroid terpajang, layar menampilkan sambutan **"Baru saja di lorong ✨"** selama ±6 detik.
+- Pengaturan dari Sheet: `GALERI_AKTIF`, `GALERI_RESET` (lihat tabel di atas). Berkas: `spotfoto-galeri.js`.
 
 ## Logo prodi di bingkai
 

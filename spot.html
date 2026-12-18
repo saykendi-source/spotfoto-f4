@@ -77,6 +77,16 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
 .chip i{width:32px;height:32px;border-radius:50%;flex:none;
   background:radial-gradient(circle at 34% 34%,#ffd9b8 0 22%,transparent 23%),linear-gradient(140deg,#f08a4b,#5aa2ff 55%,#1d7a3e)}
 .teks-wrap{position:relative}
+/* Sakelar "Tampilkan di layar lorong hari ini" */
+.sakelar{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--garis);cursor:pointer}
+.sakelar input{position:absolute;opacity:0;width:1px;height:1px}
+.sakelar .geser{flex:none;position:relative;width:50px;height:30px;border-radius:999px;background:#c7ccd6;transition:background .2s}
+.sakelar .geser::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sakelar input:checked + .geser{background:#2f8f4e}
+.sakelar input:checked + .geser::after{transform:translateX(20px)}
+.sakelar input:focus-visible + .geser{outline:3px solid #6aa0ff;outline-offset:2px}
+.sakelar b{display:block;font-size:15px}
+.sakelar small{display:block;font-size:13px;opacity:.75;margin-top:2px;line-height:1.35}
 .teks-wrap input{width:100%;min-height:54px;padding:12px 64px 12px 16px;border-radius:16px;border:1.5px solid var(--garis);
   background:var(--kertas);color:#1f3a6e;font:inherit;font-size:17px;font-weight:700}
 .teks-wrap input::placeholder{color:#8a93a3;font-weight:600}
@@ -155,6 +165,10 @@ p{margin:12px 0 0;font-size:16px;line-height:1.5;color:var(--redup)}
         <span id="hitungTeks">0/40</span>
       </div>
       <div class="pesan" id="pesanTeks" role="alert"></div>
+    </div>
+    <div class="grup" id="grupPajang" hidden>
+      <label class="sakelar"><input type="checkbox" id="inPajang" checked><span class="geser" aria-hidden="true"></span>
+        <span><b>Tampilkan di layar lorong hari ini</b><small id="ketPajang">Fotomu ikut tampil di galeri layar TV sampai malam ini. Matikan jika tidak mau.</small></span></label>
     </div>
     <div class="grup" id="grupFilter"><h2>Filter</h2><div class="baris" id="pilFilter"></div></div>
     <div class="rana-wrap">

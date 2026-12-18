@@ -768,7 +768,7 @@ async function cekAplikasi(){
     // Sidik gabungan halaman + berkas Spot Foto: perubahan di salah satunya memicu muat ulang.
     const dasar = location.origin + location.pathname.replace(/[^/]*$/, "");
     const berkas = [location.pathname.replace(/^.*\//, "") || "index.html",
-      "spotfoto.js", "spotfoto-transport.js", "spotfoto-rute.js", "spotfoto-config.js"];
+      "spotfoto.js", "spotfoto-transport.js", "spotfoto-rute.js", "spotfoto-galeri.js", "spotfoto-config.js"];
     const isi = await Promise.all(berkas.map(b => fetch(dasar + b + "?_cek=" + Date.now(), { cache: "no-store" })
       .then(r => r.ok ? r.text() : "").catch(() => "")));
     if (!isi[0]) return;
@@ -922,6 +922,8 @@ function showView(i){
   VIEWS.forEach((v, k) => v.el.classList.toggle("on", k === viewIdx));
   $("viewDots").innerHTML = VIEWS.length > 1 ? VIEWS.map((v, k) => `<i class="${k === viewIdx ? "on" : ""}"></i>`).join("") : "";
   $("viewName").textContent = VIEWS[viewIdx] ? VIEWS[viewIdx].name : "";
+  // Galeri Spot Foto (bila aktif) tampil layar penuh menggantikan linimasa.
+  if (window.JadwalTV && VIEWS[viewIdx]) JadwalTV.saatTampil(VIEWS[viewIdx].kind, CONFIG.DURASI_TAMPILAN[VIEWS[viewIdx].kind] || 30);
   syncDemo();
 }
 
@@ -1082,6 +1084,7 @@ function sibukFoto(){ return !!(window.SpotFoto && window.SpotFoto.sibuk()); }
 // Ringkasan kelas berikutnya untuk strip di layar kamera.
 window.JadwalTV = {
   lokasi: () => P.lokasiLayar,
+  saatTampil(kind, detik){ if (window.SpotGaleri) SpotGaleri.saatTampil(kind, detik); },
   ringkasan(){
     const t = nowMin();
     const nanti = EV.filter(e => !e.batal && e.st > t && e.st - t <= 180)
@@ -1131,6 +1134,7 @@ if (CONFIG.PAKAI_OFFLINE && "serviceWorker" in navigator && location.protocol ==
 <script src="spotfoto-config.js"></script>
 <script src="spotfoto-transport.js"></script>
 <script src="spotfoto-rute.js"></script>
+<script src="spotfoto-galeri.js"></script>
 <script src="spotfoto.js"></script>
 </body>
 </html>
