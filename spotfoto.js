@@ -61,7 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-18";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
+  const VERSI = "2026-12-18b";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
   window.SPOTFOTO_VERSI = VERSI;
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
@@ -359,8 +359,10 @@
     if ("FOTO_AKTIF" in p) fiturFoto = p.FOTO_AKTIF !== false;
     if ("TEKS_AKTIF" in p) C.TEKS_AKTIF = p.TEKS_AKTIF !== false;
     // Galeri "Lorong hari ini": GALERI_AKTIF (FALSE = mati), GALERI_RESET (teks baru = kosongkan hari ini).
-    if (window.SpotGaleri && ("GALERI_AKTIF" in p || "GALERI_RESET" in p))
-      SpotGaleri.atur({ aktif: !("GALERI_AKTIF" in p) || (p.GALERI_AKTIF !== false && String(p.GALERI_AKTIF).trim().toUpperCase() !== "FALSE"), reset: p.GALERI_RESET });
+    // GALERI_HAPUS: nomor foto yang diturunkan dari galeri, mis. "7" atau "7, 12".
+    if (window.SpotGaleri && ("GALERI_AKTIF" in p || "GALERI_RESET" in p || "GALERI_HAPUS" in p))
+      SpotGaleri.atur(Object.assign({ aktif: !("GALERI_AKTIF" in p) || (p.GALERI_AKTIF !== false && String(p.GALERI_AKTIF).trim().toUpperCase() !== "FALSE"), reset: p.GALERI_RESET },
+        "GALERI_HAPUS" in p ? { hapus: p.GALERI_HAPUS } : {}));
     if (p.JUDUL) C.JUDUL = String(p.JUDUL);
     if ("KAMPUS" in p) C.KAMPUS = String(p.KAMPUS || "");
     if ("PROMOSI" in p) C.PROMOSI = String(p.PROMOSI || "");
@@ -1112,7 +1114,11 @@
     if (window.SpotGaleri) {
       try {
         SpotGaleri.catat({ bingkai: strip ? "strip" : opsi.frame, tema: temaFoto });
-        if (!strip && !blob && cvHasil && opsi.frame === "polaroid" && opsi.pajang !== "0") SpotGaleri.tambah(cvHasil, { sesi: sid });
+        if (!strip && !blob && cvHasil && opsi.frame === "polaroid" && opsi.pajang !== "0") {
+          const teksFoto = opsi.teks || "";
+          // Nomor galeri dicatat di lembar Log, supaya admin bisa menurunkan foto tertentu lewat GALERI_HAPUS.
+          Promise.resolve(SpotGaleri.tambah(cvHasil, { sesi: sid })).then(no => { if (no) catat("galeri", { no, teks: teksFoto }); });
+        }
       } catch (e) { console.warn("Spot Foto: galeri gagal mencatat foto", e); }
     }
 

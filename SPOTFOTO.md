@@ -72,7 +72,8 @@ Lembar **Pengaturan** dibaca TV setiap 5 menit, jadi perubahan berlaku tanpa men
 | `KAMPUS` | Dipakai hanya bila logo gagal dimuat (cap teks cadangan) |
 | `PROMOSI` | Teks promosi kecil di bingkai, misalnya akun Instagram atau situs prodi (kosong = tidak tampil) |
 | `GALERI_AKTIF` | `FALSE` = galeri "Lorong hari ini" dimatikan (halaman linimasa tampil seperti biasa, sakelar di HP disembunyikan) |
-| `GALERI_RESET` | Isi teks **baru** apa saja (misalnya jam sekarang `13.45`) untuk mengosongkan galeri hari itu, mis. bila ada foto yang perlu diturunkan |
+| `GALERI_HAPUS` | Nomor foto yang diturunkan dari galeri, persis seperti di selotip foto: `#7`, atau beberapa sekaligus `#7 #12`. Nomor tidak pernah diulang (juga antarhari), jadi isian lama boleh dibiarkan |
+| `GALERI_RESET` | (Opsional, jarang dipakai) teks **baru** apa saja untuk mengosongkan **seluruh** galeri hari itu |
 | `KATA_TERLARANG` | Daftar kata (dipisah koma) yang ditolak di tulisan polaroid |
 | `KUNCI@LOKASI` | Pengaturan khusus satu lokasi, misalnya `NAMA_TEMPAT@F6` |
 
@@ -102,7 +103,8 @@ Lembar **Log** mencatat: `sesi_mulai`, `foto` (ukuran, bingkai, filter), `teks` 
 - Animasi: waktu tampil dibagi rata per lapis (minimal 5 detik per lapis). Tumpukan apa adanya tampil dulu, lalu foto-foto yang tertutup naik **bersamaan** ke atas tumpukan per lapis.
 - Statistik kecil (bingkai favorit, tema terbanyak, jam tersibuk) dihitung dari semua foto hari itu, semua bingkai.
 - Setelah sesi yang menghasilkan foto Polaroid terpajang, layar menampilkan sambutan **"Baru saja di lorong ✨"** selama ±6 detik.
-- Pengaturan dari Sheet: `GALERI_AKTIF`, `GALERI_RESET` (lihat tabel di atas). Berkas: `spotfoto-galeri.js`.
+- Setiap foto bernomor (tertulis di selotip foto, mis. `#7`, dan tercatat di lembar **Log** dengan jenis `galeri` beserta tulisannya). Untuk menurunkan foto tertentu: tulis nomornya di `GALERI_HAPUS`; dalam ±5 menit foto itu hilang dari layar dan dari penyimpanan TV.
+- Pengaturan dari Sheet: `GALERI_AKTIF`, `GALERI_HAPUS`, `GALERI_RESET` (lihat tabel di atas). Berkas: `spotfoto-galeri.js`.
 
 ## Logo prodi di bingkai
 

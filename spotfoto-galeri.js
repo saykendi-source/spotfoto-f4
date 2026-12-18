@@ -23,6 +23,8 @@
      sambut()               tampilkan sambutan foto pajang terakhir sesi ini
      atur(p)                pengaturan dari Sheet { aktif, reset }
      aktif()                galeri sedang aktif?
+   Admin: setiap foto bernomor (#nomor di pojok kartu, juga tercatat di lembar Log);
+   GALERI_HAPUS = "7" atau "7, 12" menurunkan foto bernomor itu saja.
    Kaitan ke jadwal: JadwalTV.saatTampil(kind, detik) dipanggil index.html.
    ===================================================================== */
 (function () {
@@ -49,6 +51,15 @@
       r.onerror = () => ok(null);
     } catch (e) { ok(null); }
   });
+  // Nomor foto unik di perangkat ini, terus bertambah dan tidak pernah diulang (juga antarhari),
+  // supaya nomor yang ditulis di GALERI_HAPUS tidak pernah mengenai foto lain di kemudian hari.
+  function nomorBaru() {
+    let n = 0; try { n = parseInt(localStorage.getItem("spotfoto-galeri-nomor") || "0", 10) || 0; } catch (e) {}
+    n++; try { localStorage.setItem("spotfoto-galeri-nomor", String(n)); } catch (e) {}
+    return n;
+  }
+  let nomorDihapus = new Set();              // dari Sheet GALERI_HAPUS
+  const perbaruiDb = rec => { if (db) try { toko("readwrite").put(rec); } catch (e) {} };
   const toko = mode => db.transaction("foto", mode).objectStore("foto");
   const semuaDb = () => new Promise(ok => { if (!db) return ok([]); const r = toko("readonly").getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
   const simpanDb = rec => new Promise(ok => { if (!db) return ok(rec); const r = toko("readwrite").add(rec); r.onsuccess = () => { rec.id = r.result; ok(rec); }; r.onerror = () => ok(rec); });
@@ -58,8 +69,10 @@
     const isi = await semuaDb();
     isi.filter(r => r.tgl !== tgl).forEach(r => hapusDb(r.id));     // foto hari lain dihapus
     foto.forEach(f => f.url && URL.revokeObjectURL(f.url));
-    foto = isi.filter(r => r.tgl === tgl).sort((a, b) => a.t - b.t)
-      .map(r => Object.assign(r, { url: URL.createObjectURL(r.gambar) }));
+    foto = isi.filter(r => r.tgl === tgl).sort((a, b) => a.t - b.t);
+    foto.forEach(r => { if (!r.no) { r.no = nomorBaru(); const { url, ...simpan } = r; perbaruiDb(simpan); } });   // data versi lama
+    foto.filter(r => nomorDihapus.has(r.no)).forEach(r => hapusDb(r.id));
+    foto = foto.filter(r => !nomorDihapus.has(r.no)).map(r => Object.assign(r, { url: URL.createObjectURL(r.gambar) }));
     bangun();
   }
   function kosongkan() {
@@ -127,8 +140,10 @@
   .gl-dinding figure{position:absolute;margin:0;width:${KARTU}px;background:#fbfaf6;
     box-shadow:0 14px 30px rgba(10,20,40,.28),0 2px 6px rgba(10,20,40,.18);transition:transform .7s cubic-bezier(.2,.8,.2,1),box-shadow .7s}
   .gl-dinding figure img{display:block;width:100%}
-  .gl-dinding figure::before{content:"";position:absolute;left:50%;top:-13px;width:80px;height:26px;transform:translateX(-50%) rotate(-3deg);
-    background:rgba(255,240,190,.8);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  /* selotip di tengah atas, sekaligus label nomor foto */
+  .gl-no{position:absolute;left:50%;top:-14px;z-index:1;min-width:80px;height:28px;transform:translateX(-50%) rotate(-3deg);
+    background:rgba(255,240,190,.92);box-shadow:0 1px 3px rgba(0,0,0,.14);
+    color:#5a4a1e;font:800 17px/28px system-ui,sans-serif;text-align:center;letter-spacing:.03em;padding:0 8px}
   .gl-dinding figure.baru{box-shadow:0 22px 46px rgba(10,20,40,.42),0 2px 6px rgba(10,20,40,.2)}
   .gl-kosong{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:34px;font-weight:700;color:#4a5a70;z-index:1}
   .gl-ajak{position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:24px;font-weight:600;color:#4a5a70;z-index:3;text-shadow:0 1px 0 rgba(255,255,255,.7)}
@@ -165,7 +180,7 @@
       </div>
       ${foto.length ? "" : `<div class="gl-kosong">Belum ada foto hari ini. Jadilah yang pertama!</div>`}
       <div class="gl-dinding">${foto.map((f, i) => `<figure data-lapis="${f.lapis}" data-rot="${f.rot}" class="${i === terakhir ? "baru" : ""}"
-        style="left:${f.x}px;top:${f.y}px;transform:rotate(${f.rot}deg);z-index:${f.lapis * 1000 + i + 1}"><img src="${f.url}" alt=""></figure>`).join("")}</div>
+        style="left:${f.x}px;top:${f.y}px;transform:rotate(${f.rot}deg);z-index:${f.lapis * 1000 + i + 1}"><img src="${f.url}" alt=""><span class="gl-no">#${f.no}</span></figure>`).join("")}</div>
       <div class="gl-ajak">Mau ikut terpajang? Pindai QR di samping layar, pilih bingkai <b>Polaroid</b>, tulis pesanmu.</div>`;
   }
 
@@ -197,8 +212,9 @@
   }
 
   /* ---------------- kaitan ke rotasi jadwal ---------------- */
-  let tampil = false;
+  let tampil = false, detikTampil = 15;
   function saatTampil(kind, detik) {
+    if (detik) detikTampil = detik;
     const mau = aktif && kind === "timeline";
     if (mau && !tampil) mulaiBabak(detik || 15);
     if (!mau) hentikan();
@@ -225,11 +241,24 @@
     const gambar = await new Promise(ok => k.toBlob(ok, "image/jpeg", .85));
     if (!gambar) return;
     const posisi = tempatkan();
-    const rec = Object.assign({ tgl, t: Date.now(), sesi: info && info.sesi, gambar }, posisi);
+    const rec = Object.assign({ tgl, t: Date.now(), no: nomorBaru(), sesi: info && info.sesi, gambar }, posisi);
     await simpanDb(rec);
     rec.url = URL.createObjectURL(gambar);
     foto.push(rec); sesiTerakhir = rec.sesi;
     bangun();
+    return rec.no;
+  }
+  // Turunkan foto tertentu: nomor dari Sheet GALERI_HAPUS, mis. "7" atau "7, 12, 15".
+  function hapusNomor(teks) {
+    const daftar = new Set((String(teks || "").match(/\d+/g) || []).map(Number));
+    nomorDihapus = daftar;
+    const kena = foto.filter(f => daftar.has(f.no));
+    if (!kena.length) return;
+    kena.forEach(f => { hapusDb(f.id); f.url && URL.revokeObjectURL(f.url); });
+    foto = foto.filter(f => !daftar.has(f.no));
+    bangun();
+    if (tampil) mulaiBabak(detikTampil);
+    console.log("Spot Foto: foto galeri diturunkan:", kena.map(f => "#" + f.no).join(", "));
   }
   function catat(info) {
     cekHari();
@@ -243,6 +272,7 @@
   function atur(p) {
     if (!p) return;
     if ("aktif" in p) { aktif = p.aktif !== false; if (!aktif) { el.classList.remove("on"); hentikan(); } }
+    if ("hapus" in p) hapusNomor(p.hapus);
     const r = p.reset == null ? "" : String(p.reset).trim();
     let lama = ""; try { lama = localStorage.getItem("spotfoto-galeri-reset") || ""; } catch (e) {}
     if (r && r !== lama) {
