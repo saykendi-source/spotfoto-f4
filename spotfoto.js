@@ -61,7 +61,7 @@
 
   /* Penanda status di pojok kiri bawah layar TV. Muncul bila Spot Foto bermasalah,
      dan 15 detik setelah berhasil tersambung (sebagai tanda "aktif"). */
-  const VERSI = "2026-12-18c";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
+  const VERSI = "2026-12-19";   // NAIKKAN setiap rilis: layar memuat ulang sendiri bila versi di server berbeda
   window.SPOTFOTO_VERSI = VERSI;
   const tandaStatus = document.createElement("div");
   tandaStatus.setAttribute("role", "status");
@@ -1206,7 +1206,26 @@
   lapor("Spot Foto: menghubungkan ke Firebase…", "tunggu");
   let pernahTersambung = false;
   setTimeout(() => { if (!pernahTersambung) lapor("Spot Foto belum tersambung ke Firebase setelah 20 detik. Periksa internet perangkat ini.", "galat"); }, 20000);
-  T.masuk(T.mode === "firebase" ? loginTv : null).then(() => {
+  // Galat jaringan saat login (internet belum siap setelah menyala / ganti jaringan)
+  // dicoba lagi otomatis; hanya galat akun (sandi salah dll.) yang berhenti.
+  const GALAT_JARINGAN = /network-request-failed|too-many-requests|internal-error|timeout|unavailable/i;
+  let cobaLogin = 0, timerLogin = null;
+  function masukTv() {
+    clearTimeout(timerLogin);
+    return T.masuk(T.mode === "firebase" ? loginTv : null).catch(e => {
+      if (!GALAT_JARINGAN.test(kodeGalat(e))) throw e;
+      const jeda = Math.min(60, 10 * Math.pow(2, cobaLogin++));
+      pernahTersambung = true;   // jangan timpa dengan pesan 20 detik
+      lapor("Spot Foto menunggu internet untuk login (" + kodeGalat(e) + "), mencoba lagi dalam " + jeda + " detik…", "tunggu");
+      return new Promise((ok, gagal) => {
+        const ulang = () => { window.removeEventListener("online", cepat); masukTv().then(ok, gagal); };
+        const cepat = () => { clearTimeout(timerLogin); setTimeout(ulang, 3000); };
+        timerLogin = setTimeout(ulang, jeda * 1000);
+        window.addEventListener("online", cepat, { once: true });
+      });
+    });
+  }
+  masukTv().then(() => {
     // Bersihkan sisa sesi lama (misalnya setelah TV mati mendadak).
     T.hapus("sesi"); T.hapus("unggah");
     T.saatTersambung(on => {
